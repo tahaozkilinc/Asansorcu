@@ -1,0 +1,122 @@
+// Her sakinin dort bolumluk hikayesi ve defterdeki huy satiri.
+export const RULES = {
+  muzeyyen: 'Filesinde hep taze balık. Kedilerin yanında durmaz.',
+  sabri: 'Başında kedisi Paşa. Balık kokusu alırsa kıyamet kopar.',
+  cino: 'Hep geç kalmış. Hızlı bırakana çok öder.',
+  nizam: 'Aynayı görmesin: aynayla arasına birini koy. Hayaletler perde olmaz.',
+  piyano: 'Piyanosuyla gezer. O binince kabinde kimseye yer kalmaz.',
+  rifat: 'Geçilen her katta düğmeye basar. Alışkanlık.',
+  saziment: 'Yanında duranların sabrı tükenmez, geri gelir.',
+  hilmi: 'İki kişilik yer, bir mahallelik ses. Yanındakiler bunalır.',
+  pakize: 'Kapı kapanınca yanındaki boş yere kayar. Uyandırmayın.',
+  bahtiyar: 'Tek kişi, üç kişilik ağırlık. Halata dikkat.',
+  nermin: 'Ağırlığı yok ama yanındaki canlıyı ürkütür.',
+  burhan: 'İner, başını kabinde unutur. Başın da gideceği bir kat vardır.',
+  ozan: 'Balonları kabini hafifletir. Kaktüse yaklaşmasın.',
+  defne: 'Kucağında kaktüsü. Balonlarla arası açık, yağmuru sever.',
+  yagmur: 'Bulutu tepesinden inmez. Yanındakileri ıslatır, Defne hariç.',
+};
+export const STORIES = {
+  muzeyyen: [
+    'Balık her sabah altıda, iskeleden. Kırk yıldır aynı tezgâh, aynı balıkçı. Bir gün olsun yüzüme bakmadı, bir gün olsun eksik tartmadı.',
+    'Bu balıklar bana değil evladım. Üst katlarda biri var, kapısına asıyorum. Ertesi sabah file boş, yıkanmış, katlanmış duruyor.',
+    'Hilmi askerdeyken bana her hafta mektup yazardı. Harf bilmezdi, notayla yazardı. Ben de nota bilmezdim. Üç yıl sakladım, sonra çaldırdım. Hepsi aynı türküymüş.',
+    'Sana bir şey diyeyim mi? Balıkların ağırlığı yok. Yıllardır taşıyorum, kolum bir gün yorulmadı. Sanki file de balık da ince bir deriden kesilmiş.',
+  ],
+  sabri: [
+    'Paşa benim kedim değil. Ben Paşa\'nın adamıyım. Bir kış günü başıma oturdu, bir daha inmedi. Şapka parasından kurtuldum.',
+    'Matbaada mürekkepçiydim. Emekli olunca ellerim temizlendi, içim sıkıldı. Paşa patisini mürekkebe batırıp gazeteye bastı. O günden beri yazar kendisi.',
+    'Müzeyyen Hanım\'a kızgın değilim. Paşa âşık balıklara. İnsan sevdiğine yaklaşamayınca böyle kabarır, bilirim.',
+    'Paşa geceleri tavana bakıp bir şeyi takip ediyor. Baktım, tavandan aşağı incecik bir çubuk iniyor. Işığı yakınca yok. Paşa hâlâ bakıyor.',
+  ],
+  cino: [
+    'Abi hızlı! Çorba soğuyor! Soğuk çorba iade, iade maaştan, maaş zaten çorba!',
+    'Sekiz yıldır bir paketi götüremiyorum. Adres: 50. kat. Zil yok, isim yok. Her akşam merkeze geri veriyorum, her sabah çantamda buluyorum.',
+    'Paketi salladım. İçinden mum kokusu geliyor. Mum kokusu sallanır mı abi? Sallanıyor işte.',
+    'Durunca korkuyorum, onu fark ettim. Durunca sanki biri beni bırakmış gibi oluyor. Kollarım yanıma düşüyor. Sen sür abi, sen sür.',
+  ],
+  nizam: [
+    'Bodrumda oturmam ışıktan değil, kiradan. Üç yüz yıldır sabit kira. Ev sahibi değişiyor, ben değişmiyorum.',
+    'Aynada kendimi göremediğim için kaçtığımı sanırlar. Hayır. Görüyorum. Aynada arkamda duran birini görüyorum.',
+    'Nermin Hanım\'a dört yüz sene önce bir dans borcum var. O zaman ikimiz de canlıydık. Orkestra sustu, borç kaldı.',
+    'Sonunda baktım aynaya. Arkamdaki, sırtıma değen bir el. Kaba, yaşlı, şefkatli bir el. Pelerinimi o savuruyormuş. Darılmadım. Güzel savuruyor.',
+  ],
+  piyano: [
+    'Piyanoyu bırakıp binmemi öneren oldu. Ona da kolunu bırakıp binmesini önerdim.',
+    'Konservatuvarda bana "eller güzel, kalp nerede" dediler. Kalbi piyanonun içine koydum. Ondan ağır, ondan bırakamıyorum.',
+    'Bir ezgim var, sonu yok. Her gece aynı ölçüde tıkanıyorum. Üst katlardan biri tefle devamını vuruyor ama kapıyı açınca kimse yok.',
+    'Dün tefe karşılık verdim, saatlerce çaldık. Sonunda bir ses duydum, çok yukarıdan: "Güzel. Şimdi bir daha, baştan." Demek ki dinleyen biri var.',
+  ],
+  rifat: [
+    'Kırk iki yıl bu kabinde ben çalıştım evlat. Senin oturduğun tabureyi ben yamadım. Düğmeye basmayı parmağım bırakmıyor.',
+    'Her katta dururum, çünkü bir seferinde durmadım. Kapıda biri el sallıyordu. Dedim dönüşte alırım. Dönüşte yoktu.',
+    'Şaziment el sallayan. Otuz yıl sonra beşinci kata taşındı. Bana "asansör geç kaldı" dedi, başka da bir şey demedi. Her kış bir atkı örüyor.',
+    'Bir gece kabin kendi kendine 50\'ye çıktı. Kapı açıldı, bembeyaz ışık. İnmedim. Korktum evlat. Sen korkarsan benden bil, sen inersen benden selam söyle.',
+  ],
+  saziment: [
+    'Gel otur demeyeceğim, asansörde oturulmaz. Ama yanımda dur. İnsan biriyle durunca zaman acele etmez.',
+    'Bu atkı kimin diye sorma. Boyu kaç kat, onu sor. Beşinci kattan başladım, yirmiyi geçtim.',
+    'Yukarı çıkan ipi ben çekmiyorum, ip beni çekiyor. Yumak hiç küçülmüyor. Ucundan biri tutuyor sanki.',
+    'Atkı elliye vardı. Dün gece ucunu çekiştirdiler, iki kere. Bizim köyde bu "eline sağlık" demektir. Rıfat\'a söyledim, ağladı kerata.',
+  ],
+  hilmi: [
+    'Belediye bandosu kapandı, tuba bana kaldı. Bana da tuba kaldı. Birbirimize baktık, asansöre bindik.',
+    'Kapıcı şikâyet etti, yönetici şikâyet etti, üç komşu imza topladı. Kâğıdın arkasına nota yazdım. Fena parça olmadı.',
+    'Müzeyyen türküyü hatırlıyor mu, sormaya cesaretim yok. Onun için katından geçerken ilk ölçüyü üflüyorum. O da filesini iki kere sallıyor.',
+    'Tubanın içine baktım bir gün. Dibinde bir ışık vardı, titreyen, sarı. Üfledim, sönecek gibi oldu, bütün bina karardı. Bir daha o kadar kuvvetli üflemiyorum.',
+  ],
+  pakize: [
+    'Hhh... iki kilo un... hhh... yok, o pencere değil... hhh...',
+    'Uyanıkken muhasebeciyim. Uykudayken nereye gittiğimi bilmiyorum ama sabah terliklerimin altında yıldız tozuna benzer bir şey oluyor. Mum isi çıktı.',
+    'Rüyamda hep yatık duruyorum, üst üste konmuşuz, hepimiz. Komşular da var. Karanlık, sıcak, deri kokuyor. Sonra bir kapak açılıyor.',
+    'Hhh... sandıktan önce beni çıkarır... hep önce beni... hhh... demek ki oyun... benimle başlıyor...',
+  ],
+  bahtiyar: [
+    'Dünya rekoru kırdım, federasyon kabul etmedi. Rakibim yokmuş. "Kendimi yendim" dedim, "o sayılmaz" dediler.',
+    'Annem çok küçüktü. Kucağında uyurdum. Sonra ben büyüdüm, o hafifledi. Ağır şeyler kaldırıyorum ki ellerim onu unutmasın.',
+    'Ozan yanımda durunca halter hafifliyor. Çocuk "balondan" diyor. Balondan değil, kimseye söyleme.',
+    'Bir sabah kendi kendimi kaldırmayı denedim. Oldu. Ayağım yerden kesildi. Demek beni kaldıran başka biri var, benden de kuvvetli. Rahatladım vallahi.',
+  ],
+  nermin: [
+    'Korkutmak istemiyorum. Merhaba diyorum, "hayalet" diye bağırıyorlar. Ben de olsam bağırırdım, sesim güzel değil.',
+    'Düğünümde asansör iki kat arasında kaldı. Ben içindeydim. O günden beri inmedim denebilir.',
+    'Nizamettin her gece kapımın önünden geçer, durur, geçer. Dört yüz yıl utangaçlık için uzun süre değil mi?',
+    'Dans ettik. Ayaklarımız yere değmedi. Baktım onun ayakları da değmiyor. "Sen de mi hayaletsin?" dedim. "Hayır" dedi, "galiba hepimiz tutuluyoruz."',
+  ],
+  burhan: [
+    'Kafamı bir yerde bıraktım ama nerede, onu hatırlamak için kafam lazım. Durumum bu.',
+    'Kafam ayrı daireye çıkmak istiyor. "Senden bana hayır yok" diyor. Kirayı kim ödeyecek dedim, sustu.',
+    'Boynumda yara izi yok. Dikiş var. Bir delik, bir ip. Sanki baştan öyle yapılmışım, takılıp çıkarılsın diye.',
+    'Kafamla barıştık. O görür, ben yürürüm. İkimizi bir arada tutan ipi düğümleyen kimse, sağ olsun, acele etmiş ama iyi etmiş.',
+  ],
+  ozan: [
+    'Kırmızının adı Cemil. Sarının adı da Cemil. Morun adı Profesör Cemil.',
+    'Annem balonla okula gidilmez dedi. Ben de balonla asansöre gidiyorum. Kural kuraldır.',
+    'Üç balonla on kat, altı balonla yirmi. Hesapladım, elliye yetmez. Ama birisi ellide pencereyi açarsa hava çeker. Rica mektubu yazdım.',
+    'Cevap geldi! Balonun ipine bağlamışlar. "Pencere yok burada, ama bir perde var. Gelince sen açarsın" yazıyor. Yazısı dedeminkine benziyor.',
+  ],
+  defne: [
+    'Adı Saniye. Kaktüs yani. Sarılmayı çok sever, sorun bizde.',
+    'Botanikçiyim. Saniye suyla değil, konuşmayla büyüyor. Gerçi son zamanlarda yalnız benimle konuşmuyor sanki.',
+    'Yağmur Bey geçerken Saniye çiçek açtı. İlk çiçeği. Adam utandı, bulutu pembeleşti. Yemin ederim pembeleşti.',
+    'Saniye\'nin gölgesi duvarda başka türlü. Dikeni yok gölgesinin, kenarında minik delikler var. Işık oradan geçiyor. Hepimizin gölgesi öyleymiş, bakınca görüyorsun.',
+  ],
+  yagmur: [
+    'Özür dilerim. Şimdiden. Islanacaksınız.',
+    'Meteorolojide çalışırdım. Bir gün "yarın güneşli" dedim, millet şemsiyesiz çıktı. O bulut o günden beri bana küs. Ya da çok bağlı, ayıramadım.',
+    'Defne Hanım bulutuma teşekkür etti. Kimse etmemişti. O akşam ilk kez yıldız gördüm, bulut kenara çekildi.',
+    'Bulutun arkasında ne var, gördüm. Gök değil. Bir bez var, gerili, arkasında tek bir ışık. Yağmur sandığım da ışığın önünde uçuşan tozmuş. Yine de ıslanıyoruz, tuhaf.',
+  ],
+};
+// 50. kat. who: kim konusur (null: anlatici yok, yalniz goruntu)
+export const ENDING = [
+  { who: 'hayali', t: 'Kapıyı kapatma evlat, cereyan yapıyor. Mum sönerse hepimiz karanlıkta kalırız.' },
+  { who: 'hayali', t: 'Demek hepsini getirdin. Müzeyyen\'i, Rıfat\'ı, o inatçı piyanoyu... Kimse hepsini bir arada getirememişti.' },
+  { who: 'hayali', t: 'Bana hayalî derler. Gölge oynatırım. Bu bina benim sandığım, bu ışık benim mumum.' },
+  { who: 'hayali', t: 'Hepsini ben kestim. Deriyi ben boyadım, delikleri ben deldim. Ama huylarını ben vermedim. Onlar kendi kendine oldu.' },
+  { who: 'hayali', t: 'Ellerim titriyor artık. Kedi balığın yanına kaçıyor, dede her katta düşüyor. Sen kabinde çubukları tutarken baktım... titremiyordun.' },
+  { who: 'hayali', t: 'Onları taşırken sırtlarındaki ince değneği görmüşsündür. Parmağının altında duruyordu. En başından beri.' },
+  { who: 'rifat', t: 'Ben sana dedimdi evlat. İn, dedim. Bak, indin.' },
+  { who: 'hayali', t: 'Mum bir gece daha yanar. Sonra yenisini yakmak lazım. Perde kuruldu, seyirci bekler. Ne dersin?' },
+  { who: null, t: 'Perde senin, asansörcü.' },
+];

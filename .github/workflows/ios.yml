@@ -1,0 +1,30 @@
+name: iOS
+on:
+  push:
+    paths: ['ios/**', 'src/**', 'tests/**', 'package.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+concurrency: { group: ios-${{ github.ref }}, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  derle:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test && npm run build
+      - name: Simulator icin derle
+        run: xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Ac ve goruntule
+        run: |
+          APP=build/Build/Products/Release-iphonesimulator/Asansorcu.app
+          find "$APP" -name index.html | grep .
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" com.asansorcu.oyun
+          sleep 25; xcrun simctl io "$ID" screenshot ekran.png
+          xcrun simctl spawn "$ID" launchctl list | grep com.asansorcu.oyun
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ekran, path: ekran.png, if-no-files-found: ignore }
