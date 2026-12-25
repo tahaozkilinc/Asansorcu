@@ -40,7 +40,7 @@ jobs:
           xcrun simctl terminate "$ID" com.asansorcu.oyun; xcrun simctl launch "$ID" com.asansorcu.oyun -AppleLanguages '(en)'; sleep 9
           xcrun simctl io "$ID" screenshot kayit.png
           xcrun simctl spawn "$ID" launchctl list | grep com.asansorcu.oyun
-          python3 -c "import json; d=json.load(open('$V/Documents/deneme.txt')); assert not d['hata'] and d['tasinan'] > 3 and d['dil'] == 'tr', d"
+          python3 -c "import json; d=json.load(open('$V/Documents/deneme.txt')); assert not d['hata'] and d['tasinan'] > 3 and d['dil'] == 'tr' and d['ustBosluk'] > 30, d"
       - name: Kucuk goruntu (oyun)
         if: always()
         run: &goster |
@@ -51,6 +51,6 @@ jobs:
         if: always()
         run: *goster
         env: { RESIM: kayit }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: ekran, path: '*.png', if-no-files-found: ignore }

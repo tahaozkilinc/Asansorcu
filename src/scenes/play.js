@@ -78,7 +78,7 @@ export class Play {
     const A = this.app; this.chaosT = 1.5; this.chaosWhy = e.why; A.shake = 1; this.drop(true); audio.fx('chaos'); audio.fx(e.why); haptics.play('chaos'); const cx = e.b ? (this.actor(e.a).x + this.actor(e.b).x) / 2 : this.actor(e.a).x, cy = this.cabY + this.cabH * .55;
     A.float(195, this.cabY + 66, 'Kaos!', '#ff6a4a', 46);
     for (const a of this.actors.values()) if (a.mode === 'cabin') { const [bx, by] = this.base(a); a.ox = a.x - bx + (random() - .5) * 90; a.oy = a.y - by - 30 - random() * 70; a.vr = (random() - .5) * 16; a.gl = 'fall'; a.fear = 1; }
-    A.puff(cx, cy, 26, { k: 'smoke', col: ['#fbeed2', '#e8c79a', '#c78d6a'], v: 240, g: -30, r: 13, l: 1 });
+    A.puff(cx, cy, 26, { k: 'smoke', col: ['#fbeed2', '#e8c79a', '#c78d6a'], v: 150, g: -30, r: 17, l: 1 });
     if (e.why === 'balik') for (let i = 0; i < 4; i++) this.fishes.push({ t: 0, ph: random() * 6, y: cy - 20 - random() * 60, d: i % 2 ? 1 : -1 });
     if (e.why === 'patladi') { A.puff(cx, cy - 70, 30, { k: 'scrap', col: ['#cf2f3a', '#efa92e', '#6d3a78'], v: 330, r: 7, l: 1.2 }); const o = e.a.k === 'ozan' ? e.a : e.b; const oa = this.actor(o); if (oa) oa.popped = 4; }
     if (e.why === 'uyandi') A.puff(cx, cy - 40, 12, { k: 'note', col: ['#efa92e', '#cf2f3a', '#1f8f8a'], v: 230, r: 6, l: 1.2 });

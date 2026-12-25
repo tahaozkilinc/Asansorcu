@@ -15,6 +15,6 @@
     const js = [], ara = []; let son = 0; const kare = A.frame.bind(A); A.frame = dt => { const t = performance.now(); if (son) ara.push(t - son); son = t; kare(dt); js.push(performance.now() - t); };
     const yuzde = (a, q) => +a.sort((x, y) => x - y)[Math.floor(a.length * q)]?.toFixed(1);
     setTimeout(() => { js.length = ara.length = 0; }, 5000);
-    setTimeout(() => { clearInterval(oyna); const s = A.scene.sim; window.webkit.messageHandlers.log.postMessage(JSON.stringify({ dil: document.documentElement.lang, ekran: [innerWidth, innerHeight, devicePixelRatio], cozunurluk: A.cap, kare: ara.length, fps: +(1000 * ara.length / ara.reduce((a, b) => a + b, 0)).toFixed(1), araP95: yuzde(ara, .95), jsOrta: yuzde(js, .5), jsP95: yuzde(js, .95), ses: A.audio.ctx?.state, tasinan: s?.delivered, bahsis: s?.tips, kaos: s?.chaosCount, hata: err })); }, 32000);
+    setTimeout(() => { clearInterval(oyna); const s = A.scene.sim; window.webkit.messageHandlers.log.postMessage(JSON.stringify({ dil: document.documentElement.lang, ekran: [innerWidth, innerHeight, devicePixelRatio], cozunurluk: A.cap, ustBosluk: Math.round(A.st), kare: ara.length, fps: +(1000 * ara.length / ara.reduce((a, b) => a + b, 0)).toFixed(1), araP95: yuzde(ara, .95), jsOrta: yuzde(js, .5), jsP95: yuzde(js, .95), ses: A.audio.ctx?.state, tasinan: s?.delivered, bahsis: s?.tips, kaos: s?.chaosCount, hata: err })); }, 32000);
   }, 100);
 })();
