@@ -3,7 +3,9 @@ on:
   push:
     paths: ['ios/**', 'src/**', 'tests/**', 'package.json', '.github/workflows/ios.yml']
   workflow_dispatch:
-concurrency: { group: ios-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 permissions: { contents: read }
 jobs:
   derle:
