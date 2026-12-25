@@ -55,11 +55,18 @@ export class Sprite {
     c.scale(res, res); c.translate(-x, -y); c.lineJoin = c.lineCap = 'round';
     const k = new Knife(c); draw(k, c);
     if (leather) {
-      c.globalCompositeOperation = 'source-atop';
-      const g = c.createRadialGradient(x + w * .5, y + h * .42, 0, x + w * .5, y + h * .5, Math.max(w, h) * .62);
-      g.addColorStop(0, 'rgba(255,236,170,.24)'); g.addColorStop(.55, 'rgba(255,190,110,.05)'); g.addColorStop(1, 'rgba(40,0,40,.26)');
-      c.fillStyle = g; c.fillRect(x, y, w, h);
-      c.fillStyle = c.createPattern(speckle(), 'repeat'); c.fillRect(x, y, w, h);
+      // arkadan gecen isik: renkler solmadan parlar, etek ucu koyulasir
+      const asil = canvas(cv.width, cv.height); asil.getContext('2d').drawImage(cv, 0, 0);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 6; i++) c.drawImage(asil, 0, 0); c.restore(); // kenar pikselleri doyar, karisim disari tasmaz; saydamlik sonda geri gelir
+      const kat = (dy, col, op, al) => { const m = canvas(cv.width, cv.height), t = m.getContext('2d'); t.drawImage(asil, 0, 0); t.globalCompositeOperation = 'destination-out'; t.drawImage(asil, 0, dy * res); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, m.width, m.height); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = op; c.globalAlpha = al; c.drawImage(m, 0, 0); c.restore(); };
+      const m = canvas(cv.width, cv.height), t = m.getContext('2d'); t.drawImage(asil, 0, 0); t.globalCompositeOperation = 'source-in'; t.scale(res, res); t.translate(-x, -y);
+      const g = t.createRadialGradient(x + w * .5, y + h * .36, 0, x + w * .5, y + h * .46, Math.max(w, h) * .62);
+      g.addColorStop(0, 'rgba(255,240,190,.62)'); g.addColorStop(.5, 'rgba(255,190,120,.2)'); g.addColorStop(.75, 'rgba(120,40,90,.16)'); g.addColorStop(1, 'rgba(50,0,60,.5)'); t.fillStyle = g; t.fillRect(x, y, w, h);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'overlay'; c.drawImage(m, 0, 0); c.restore();
+      kat(-7, '#5a1f5c', 'multiply', .22); kat(-4, '#5a1f5c', 'multiply', .3); // alt kenar golgesi
+      kat(5.4, '#ffe9b8', 'overlay', .55); kat(3.2, '#fff6dc', 'overlay', .85);  // ust kenar isigi
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = c.createPattern(speckle(), 'repeat'); c.fillRect(x, y, w, h);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(asil, 0, 0); c.restore();
     }
     c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
     for (const [hx, hy, r] of k.holes) { circle(c, hx, hy, r); c.fill(); }

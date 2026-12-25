@@ -20,6 +20,8 @@ Kodu değiştirince:
 - `magaza`: App Store metinleri, görselleri, gizlilik sayfası ve yayın rehberi (`tools/magaza.mjs` görselleri yeniden üretir)
 - `.github/workflows/testflight.yml`: Mac'siz imzalama ve yükleme
 
+Işık ve gölge `src/gfx/light.js` içindedir: parıltı, huzme ve kenar karartması bir kez pişirilir, karede yalnız resim basılır.
+
 Metinler Türkçe yazılır, İngilizcesi `src/core/en.js` içindedir; eksik çeviriyi test yakalar.
 
 Yazı tipleri: Rakkas ve Alegreya Sans (SIL Open Font License 1.1).

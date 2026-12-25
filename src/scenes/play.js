@@ -3,6 +3,8 @@ import { Shift } from '../core/sim.js';
 import { SHIFTS, KINDS, ZONES, STORY_AT, ENDLESS } from '../core/data.js';
 import { INK, TAU, clamp, lerp, circle, rr, text, outBack, ease } from '../gfx/kit.js';
 import { PUPPETS, drawPuppet } from '../gfx/puppets.js';
+import { glow, beam, motes, vignette, ShadowLayer } from '../gfx/light.js';
+const golge = new ShadowLayer();
 import { TINTS, GOLD, GOLD2, KREM, floorLabel } from '../gfx/stage.js';
 import { icon, plate } from '../gfx/icons.js';
 import { ruleCard } from '../gfx/card.js';
@@ -128,19 +130,20 @@ export class Play {
     a.walk = walking ? (a.walk || .01) + dt * (a.k === 'cino' ? 19 : a.k === 'rifat' ? 8 : 12) : 0; a.flip += clamp(a.face - a.flip, -dt * 11, dt * 11);
   }
   // ---- cizim ----
-  drawActor(c, a, clip) {
+  drawActor(c, a, ince) {
     if (a.x < -170 || a.x > 560) return; const lift = a === this.held?.a, t = a.t, sq = a.sq * .16 * sin(a.sq * 9), sc = a.sc, moving = abs(this.sim.vel) > .1 && a.mode === 'cabin';
-    if (!lift && !PUPPETS[a.k].ghost) { c.fillStyle = 'rgba(40,8,30,.32)'; c.beginPath(); c.ellipse(a.x, a.y + 1, this.size(a.k) * .4 * sc, 5, 0, 0, TAU); c.fill(); }
+    if (!lift && !ince && !PUPPETS[a.k].ghost) { const w = this.size(a.k) * .5 * sc; c.save(); c.translate(a.x, a.y + 1); c.scale(1, .16); glow(c, 0, 0, w * 1.35, '34,4,30', .8); c.restore(); }
     c.save(); c.translate(a.x, a.y); if (lift) { c.translate(0, -120 * sc); c.rotate(a.rot); c.translate(0, 120 * sc); } else if (a.rot) { c.translate(0, -70 * sc); c.rotate(a.rot); c.translate(0, 70 * sc); }
     const f = abs(a.flip) < .12 ? .12 * (a.flip < 0 ? -1 : 1) : a.flip; c.scale(sc * f * (1 + sq), sc * (1 - sq));
     const h = this.held, look = h && h.a !== a ? clamp((h.a.x - a.x) / 120, -1, 1) * Math.sign(f) : 0;
     drawPuppet(this.app.rig, c, a.k, { t, mood: a.mood, fear: a.fear, blink: a.blink > .5 ? 1 : 0, gx: look, gy: lift ? .7 : h ? -.3 : 0, patience: a.p.patience, talk: 0, walk: a.walk || (lift ? t * 9 : 0), sway: (lift ? -a.rot : this.sway) * Math.sign(f), play: a.k === 'piyano' ? (moving ? 1 : .15) : moving ? 1 : .35, press: a.press ? 1 : 0, awake: a.bad && a.k === 'pakize' ? 1 : 0, cat: a.bad && a.k === 'sabri' ? 1 : 0, happy: a.good, boo: a.bad ? 1 : 0, lost: a.mode === 'exit', popped: a.popped > 0 }); c.restore();
-    if (a.wet > 0 && !lift) for (let i = 0; i < 2; i++) { const q = (t * 1.6 + i * .5) % 1; c.globalAlpha = 1 - q; if (this.sim.inCabin().some(p => p.k === 'yagmur')) icon.drop(c, a.x - 14 + i * 28, a.y - 120 * sc + q * 60, 6); else icon.note(c, a.x - 14 + i * 28, a.y - 110 * sc - q * 26, 11, '#cf2f3a'); c.globalAlpha = 1; }
+    if (a.wet > 0 && !lift && !ince) for (let i = 0; i < 2; i++) { const q = (t * 1.6 + i * .5) % 1; c.globalAlpha = 1 - q; if (this.sim.inCabin().some(p => p.k === 'yagmur')) icon.drop(c, a.x - 14 + i * 28, a.y - 120 * sc + q * 60, 6); else icon.note(c, a.x - 14 + i * 28, a.y - 110 * sc - q * 26, 11, '#cf2f3a'); c.globalAlpha = 1; }
   }
   drawPlate(c, a) { if (a.mode === 'exit' || a.k === 'hayali') return; const p = a.p, glow = this.sim.open && p.where === 'cabin'; plate(c, a.x + (a.k === 'piyano' ? -4 : 0), a.y + 12, 13, floorLabel(this.sim.floors[p.to]), p.patience, this.app.t, glow); }
   draw(c) {
     const A = this.app, s = this.sim, { W, H } = A, t = A.t, z = this.cfg.z, { cabX, cabW, cabH, hallY, hallH } = this; const cabY = this.cabY + clamp(this.jolt, -2, 2) * 4 + (this.wob ? sin(t * 50) * this.wob * 3 : 0) + (abs(s.vel) > .2 ? sin(t * 31) * .5 : 0);
     A.stage.shaft(c, 0, 0, W, hallY, s.pos, z);
+    if (this.phase === 'intro') { const f = s.floors.findIndex((n, i) => !(this.isinan ??= new Set()).has(i)); if (f >= 0) { this.isinan.add(f); A.stage.hall(z, s.floors[f], f, W, hallH); } } // katlar girerken teker teker boyanir, oyunda takilma olmaz
     const vg = c.createLinearGradient(0, 0, 0, this.cabY); vg.addColorStop(0, 'rgba(18,8,24,.92)'); vg.addColorStop(1, 'rgba(18,8,24,.25)'); c.fillStyle = vg; c.fillRect(0, 0, W, this.cabY);
     // halatlar
     c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(188, 0); c.lineTo(188, cabY - 30); c.moveTo(202, 0); c.lineTo(202, cabY - 30); c.stroke();
@@ -153,17 +156,22 @@ export class Play {
     if (h && h.drop != null) { const ok = !!this.preview, w = s.w(h.p) * this.slotW, sl = this.preview ? this.preview.get(h.p) : clamp(h.drop, 0, s.slots - s.w(h.p)); c.fillStyle = ok ? 'rgba(255,255,235,.55)' : 'rgba(210,40,40,.4)'; rr(c, cabX + sl * this.slotW + 3, cabY + 16, w - 6, cabH - 24, 12); c.fill(); c.setLineDash([6, 6]); c.lineDashOffset = -t * 24; c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
     if (h && h.drop == null && h.p.where === 'hall' && s.state === 'open') for (let i = 0; i < s.slots; i++) { if (cab.some(a => i >= a.p.slot && i < a.p.slot + s.w(a.p))) continue; rr(c, cabX + i * this.slotW + 5, cabY + 20, this.slotW - 10, cabH - 30, 12); c.strokeStyle = `rgba(80,20,40,${.35 + sin(t * 5) * .15})`; c.setLineDash([6, 7]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
     const hot = this.rel.bad.find(b => b.why === 'ayna'); if (this.cfg.mirror) { A.stage.mirror(c, cabX + cabW, cabY, cabH, !!hot, t); if (hot) { const a = this.actor(hot.a); if (a) { c.strokeStyle = 'rgba(226,50,47,.8)'; c.setLineDash([6, 7]); c.lineDashOffset = -t * 40; c.lineWidth = 3; c.beginPath(); c.moveTo(cabX + cabW - 16, cabY + cabH * .46); c.lineTo(a.x + 14, a.y - 130 * a.sc); c.stroke(); c.setLineDash([]); } } }
-    c.save(); c.translate(0, cabY - this.cabY); for (const a of cab.sort((x, y) => (KINDS[x.k].ghost ? 1 : 0) - (KINDS[y.k].ghost ? 1 : 0))) this.drawActor(c, a); for (const a of cab) this.drawPlate(c, a); c.restore();
+    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 26, cabH, .8 * this.light, t); c.restore();
+    const golgeli = cab.filter(a => !KINDS[a.k].ghost); if (golgeli.length) golge.cast(c, cabX, cabY, cabW, cabH, 195, cabY + 20, 1.05, '#4a0f30', .42 * this.light, l => { for (const a of golgeli) this.drawActor(l, a, true); });
+    c.save(); c.translate(0, cabY - this.cabY); for (const a of cab.sort((x, y) => (KINDS[x.k].ghost ? 1 : 0) - (KINDS[y.k].ghost ? 1 : 0))) this.drawActor(c, a); c.restore();
+    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 26, cabH, .2 * this.light, t); c.restore(); motes(c, cabX, cabY + 20, cabW, cabH - 50, t, .8 * this.light);
+    c.save(); c.translate(0, cabY - this.cabY); for (const a of cab) this.drawPlate(c, a); c.restore();
     for (const f of this.fishes) if (f.t > 0) { c.save(); const q = f.t / 1.5; c.translate(195 + f.d * sin(q * 7 + f.ph) * 130, f.y + cos(q * 13 + f.ph) * 34); c.rotate(sin(f.t * 16) * .8 + 1.3); c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; if (f.bat) { c.rotate(-1.3); const w = 10 + abs(sin(f.t * 26)) * 12; c.beginPath(); c.moveTo(0, 5); c.quadraticCurveTo(-w * .6, -3, -w, -8); c.quadraticCurveTo(-w * .7, 3, -w * .3, 3); c.lineTo(0, -4); c.lineTo(w * .3, 3); c.quadraticCurveTo(w * .7, 3, w, -8); c.quadraticCurveTo(w * .6, -3, 0, 5); c.fillStyle = f.pale ? '#eefaf0' : '#2b2350'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); } else { A.rig.use(c, 'muzeyyen'); A.rig.p('fish', 0, 16); } c.restore(); }
     c.restore();
     if (this.phase !== 'intro' || !this.cards.length) A.stage.gate(c, cabX, cabY, cabW, cabH, this.phase === 'intro' ? 0 : s.door);
     A.stage.cabinFrame(c, cabX, cabY, cabW, cabH, z); this.relMarks(c, cabY - this.cabY);
-    // yanlar
-    const tf = this.endless ? min(1, s.time / 75) : s.time / s.cfg.time; A.stage.candle(c, 10.5, this.cabY + 30, this.cabY + cabH - 4, tf, t, s.time < 12); if (this.weightV > 0 || 1) A.stage.counter(c, W - 10.5, this.cabY + 4, this.cabY + cabH, this.weightV, t);
     // koridorlar
     c.save(); c.beginPath(); c.rect(0, hallY, W, hallH); c.clip(); const lo = Math.floor(s.pos), fr = [lo, lo + 1]; for (const i of fr) { const y = hallY + (s.pos - i) * hallH; if (y >= hallY + hallH || y <= hallY - hallH) continue; if (i >= 0 && i < s.floors.length) c.drawImage(A.stage.hall(z, s.floors[i], i, W, hallH), 0, y, W, hallH); else { c.fillStyle = '#1b0f22'; c.fillRect(0, y, W, hallH); } }
-    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); for (const a of hall) this.drawActor(c, a); for (const a of hall) this.drawPlate(c, a); c.restore();
+    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); const hg = hall.filter(a => !KINDS[a.k].ghost); if (hg.length) golge.cast(c, 0, hallY, W, hallH, 195, hallY + hallH * .2, 1.045, '#1e0630', .4, l => { for (const a of hg) this.drawActor(l, a, true); }); for (const a of hall) this.drawActor(c, a); for (const a of hall) this.drawPlate(c, a); c.restore();
     const dim = c.createLinearGradient(0, hallY, 0, hallY + 22); dim.addColorStop(0, 'rgba(20,5,25,.6)'); dim.addColorStop(1, 'rgba(20,5,25,0)'); c.fillStyle = dim; c.fillRect(0, hallY, W, 22);
+    vignette(c, W, this.panY, .62);
+    // yanlar
+    const tf = this.endless ? min(1, s.time / 75) : s.time / s.cfg.time; A.stage.candle(c, 10.5, this.cabY + 30, this.cabY + cabH - 4, tf, t, s.time < 12); if (this.weightV > 0 || 1) A.stage.counter(c, W - 10.5, this.cabY + 4, this.cabY + cabH, this.weightV, t);
     c.save(); c.beginPath(); c.rect(0, 0, W, this.panY); c.clip(); for (const a of this.actors.values()) if (a.mode === 'exit') { this.drawActor(c, a); if (a.angry) { c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 26; i++) c.lineTo(a.x + cos(i * 1.1 + t * 6) * (6 + i * .7), a.y - 165 * a.sc + sin(i * 1.4) * 9); c.stroke(); } } c.restore();
     this.panel(c); this.hud(c); if (this.cfg.tut && this.phase === 'play') this.hints(c);
     if (h) { const a = h.a; c.strokeStyle = INK; c.lineWidth = 5; c.lineCap = 'round'; const bx = a.x - 2, by = a.y - 88 * a.sc, ex = lerp(h.fx, 195, .25), ey = H + 20; c.beginPath(); c.moveTo(bx, by); c.lineTo(ex, ey); c.stroke(); c.strokeStyle = GOLD; c.lineWidth = 2.2; c.stroke(); this.drawActor(c, a); this.drawPlate(c, a); }
@@ -179,8 +187,8 @@ export class Play {
     const bw = min(74, (W - 12) / n), x0 = W / 2 - bw * n / 2, dest = new Set(s.inCabin().map(p => p.to)), H = 92; if (this.held && this.held.p) dest.add(this.held.p.to);
     s.open.forEach((f, i) => { const x = x0 + i * bw, by = y + 11, here = s.state === 'open' && s.floor === f, lit = dest.has(f), wait = [...this.actors.values()].filter(a => a.mode === 'hall' && a.p.floor === f && a !== this.held?.a);
       A.btn('f' + f, x, by, bw, H, () => { if (this.phase === 'play' && !this.paused && !this.res && !this.held) { this.idle = 0; s.tapFloor(f); for (const e of s.drain()) this.on(e); } }, (c, w) => { const cx = w / 2, cy = 62, r = min(27, w * .43);
-        if (lit) { const g = c.createRadialGradient(cx, cy, r * .6, cx, cy, r * 1.7); g.addColorStop(0, `rgba(255,214,100,${.65 + sin(t * 6) * .2})`); g.addColorStop(1, 'rgba(255,190,60,0)'); c.fillStyle = g; circle(c, cx, cy, r * 1.7); c.fill(); }
-        circle(c, cx, cy + 3, r); c.fillStyle = '#1a0818'; c.fill(); circle(c, cx, cy, r); c.fillStyle = s.target === f ? '#fff0a8' : lit ? '#ffcf4d' : here ? '#d8c7a8' : '#b97f35'; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); circle(c, cx, cy, r - 5); c.strokeStyle = lit ? '#a35a12' : 'rgba(60,20,30,.55)'; c.lineWidth = 1.6; c.setLineDash([.1, 5]); c.lineCap = 'round'; c.lineWidth = 2.4; c.stroke(); c.setLineDash([]); const L = floorLabel(s.floors[f]); text(c, L, cx, cy + 2, L.length > 1 ? r * .95 : r * 1.2, INK);
+        if (lit) glow(c, cx, cy, r * 2.1, '255,190,70', .8 + sin(t * 6) * .2);
+        A.stage.button(c, cx, cy, r, s.target === f ? 'hedef' : lit ? 'yanik' : here ? 'burada' : 'bos'); c.strokeStyle = INK; c.lineWidth = 2; const L = floorLabel(s.floors[f]); text(c, L, cx, cy + 2, L.length > 1 ? r * .95 : r * 1.2, INK);
         if (here) { c.fillStyle = GOLD; c.beginPath(); c.moveTo(cx - 6, cy + r + 2); c.lineTo(cx + 6, cy + r + 2); c.lineTo(cx, cy + r - 5); c.fill(); c.stroke(); }
         if (!here) wait.slice(0, 3).forEach((a, j, l) => { const hx = cx + (j - (l.length - 1) / 2) * min(19, w / l.length * .9), hy = 17, pt = a.p.patience, k = pt < .3 ? sin(t * 40) * 1.4 : 0; circle(c, hx + k, hy, 13); c.fillStyle = '#ffe0a0'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); c.save(); circle(c, hx + k, hy, 12); c.clip(); A.head(c, a.k, hx + k - 1.5, hy + 5, a.k === 'piyano' ? .34 : .43, { mood: a.mood }); c.restore(); c.beginPath(); c.arc(hx + k, hy, 13, -PI / 2, -PI / 2 + TAU * max(.01, pt)); c.strokeStyle = pt > .6 ? '#6fc05a' : pt > .3 ? '#f2b632' : '#ff4a34'; c.lineWidth = 3.4; c.stroke(); });
       }, { now: true }); });
