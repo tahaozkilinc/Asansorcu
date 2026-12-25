@@ -9,7 +9,7 @@ const res = await Promise.all(Array.from({ length: n }, async (_, w) => {
       const s = nav.play(i === 28 ? 'sonsuz' : i); A.set(s); let f = 0;
       while (!s.res && f++ < 5200) {
         if (s.phase === 'intro' && s.cards.length) { s.cards = []; s.start(); }
-        if (!s.held && R() < .22) { const c = [...s.actors.values()].filter(a => a.mode !== 'exit'); const a = c[Math.floor(R() * c.length)]; if (a) { s.down(a.x, a.y - 50); if (R() < .15) s.up(a.x, a.y - 50); } }
+        if (!s.held && s.sim.dragging) out.push(i + ' surukleme takildi'); if (!s.held && R() < .22) { const c = [...s.actors.values()].filter(a => a.mode !== 'exit'); const a = c[Math.floor(R() * c.length)]; if (a) { s.down(a.x, a.y - 50); if (R() < .15) s.up(a.x, a.y - 50); } }
         else if (s.held) { s.move(R() * 390, R() < .8 ? s.cabY + R() * s.cabH : s.hallY + R() * s.hallH); if (R() < .35) s.up(s.held.fx, s.held.fy); }
         else if (R() < (s.sim.state === 'open' ? .06 : .004) && !s.sim.over) { { const cab = s.sim.inCabin(); s.sim.tapFloor(cab.length && R() < .7 ? cab[0].to : s.sim.open[Math.floor(R() * s.sim.open.length)]); }; for (const e of s.sim.drain()) s.on(e); }
         if (R() < .002) { s.background(); s.paused = false; }

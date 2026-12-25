@@ -20,7 +20,7 @@ export class Play {
   }
   enter() {
     const a = this.app; this.cfg = this.config(); this.sim = new Shift(this.cfg, a.save.up, (Date.now() ^ (random() * 1e9)) >>> 0); this.actors = new Map(); this.held = null; this.layout(); this.light = 1; this.jolt = 0; this.doorSnd = 0; this.weightV = 0; this.finT = 0; this.res = null; this.shownTips = 0; this.goalsHit = 0; this.lastSec = 99; this.chaosT = 0; this.marks = null; this.idle = 0; this.phase = 'intro'; this.phT = 0; this.paused = false; this.swayV = 0; this.sway = 0; this.fishes = [];
-    this.news = this.cfg.yeni.filter(k => !a.save.met[k]); this.cards = this.news.length > 1 && this.news.includes('muzeyyen') ? ['muzeyyen'] : this.news.slice();
+    this.news = this.cfg.yeni.filter(k => !a.save.hint[k]); this.cards = this.news.length > 1 && this.news.includes('muzeyyen') ? ['muzeyyen'] : this.news.slice();
     for (const e of this.sim.drain()) this.on(e); for (const x of this.actors.values()) x.ox = 0;
     audio.play(TINTS[this.cfg.z].tune); audio.heat = 0; audio.rush = 1;
   }
@@ -87,7 +87,7 @@ export class Play {
   update(dt) {
     const A = this.app, s = this.sim; this.phT += dt; if (this.paused) return;
     if (this.phase === 'intro' && !this.cards.length && this.phT > 1.5 && dt) this.start();
-    if (this.phase === 'play' && !s.over && dt) { s.step(dt); for (const e of s.drain()) this.on(e); if (this.held && this.held.p.where === 'gone') this.held = null; }
+    if (this.phase === 'play' && !s.over && dt) { s.step(dt); for (const e of s.drain()) this.on(e); if (this.held && this.held.p.where === 'gone') { this.held = null; s.dragging = null; } }
     if (s.over && !this.res) { this.finT += dt; if (this.finT > 1.5) this.finish(); }
     if (this.res) this.res.t += dt;
     this.idle += dt; this.chaosT = max(0, this.chaosT - dt); this.glow = max(0, (this.glow || 0) - dt * 1.4); this.wob = max(0, (this.wob || 0) - dt * 2); this.jolt = lerp(this.jolt, 0, min(1, dt * 9)); this.weightV = lerp(this.weightV, s.weight() / s.cap, min(1, dt * 8));
@@ -98,7 +98,7 @@ export class Play {
     this.relate(); for (const a of this.actors.values()) this.tick(a, dt); for (const f of this.fishes) f.t += dt; this.fishes = this.fishes.filter(f => f.t < 1.5);
     this.arrange();
   }
-  start() { this.phase = 'play'; this.phT = 0; audio.fx('dooropen'); for (const k of this.news) this.app.save.met[k] = 1; this.app.store(); }
+  start() { this.phase = 'play'; this.phT = 0; audio.fx('dooropen'); for (const k of this.news) this.app.save.met[k] = this.app.save.hint[k] = 1; this.app.store(); }
   relate() { // onizleme dahil iliskiler
     const s = this.sim, h = this.held; let map = null; for (const a of this.actors.values()) a.pslot = null;
     if (h && h.drop != null) { map = s.layout(h.p, h.drop); if (map) for (const [p, sl] of map) if (p !== h.p) { const a = this.actor(p); if (a && sl !== p.slot) a.pslot = sl; } }

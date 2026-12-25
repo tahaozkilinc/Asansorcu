@@ -88,6 +88,7 @@ final class GameViewController: UIViewController, WKScriptMessageHandler, WKNavi
         case "save":
             if let json = message.body as? String { UserDefaults.standard.set(json, forKey: Self.saveKey) }
         case "ready":
+            NSLog("asansorcu-hazir")
             UIView.animate(withDuration: 0.35) { self.webView.alpha = 1 }
         default:
             break
