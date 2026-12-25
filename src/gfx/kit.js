@@ -1,4 +1,5 @@
 // Tasvir atolyesi: parcalar bir kez "deri" olarak kesilip boyanir, delikleri gercekten acilir.
+import { T } from '../core/dil.js';
 export const INK = '#1c0f20';
 export const TAU = Math.PI * 2;
 export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -106,6 +107,7 @@ export class Rig {
 }
 
 export function text(c, s, x, y, size, col, o = {}) {
+  s = T(s);
   c.font = `${o.w || ''} ${size}px ${o.font || 'Rakkas'}`; c.textAlign = o.a || 'center'; c.textBaseline = o.b || 'middle';
   if (o.max) { const w = c.measureText(s).width; if (w > o.max) c.font = `${o.w || ''} ${size * o.max / w}px ${o.font || 'Rakkas'}`; }
   if (o.st) { c.strokeStyle = o.st; c.lineWidth = o.lw || size * .22; c.lineJoin = 'round'; c.strokeText(s, x, y); }
@@ -113,6 +115,6 @@ export function text(c, s, x, y, size, col, o = {}) {
 }
 export function wrap(c, s, w, size, font = 'Alegreya', weight = 500) {
   c.font = `${weight} ${size}px ${font}`; const out = [];
-  for (const para of s.split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (c.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; } out.push(line); }
+  for (const para of T(s).split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (c.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; } out.push(line); }
   return out;
 }

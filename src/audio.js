@@ -19,6 +19,11 @@ const VOICE = { // temel perde, bicim sesleri, hiz, dalga
   uyku: [210, 380, 800, .28, 'triangle'], dev: [76, 460, 820, .12, 'square'], hayalet: [380, 560, 980, .3, 'sine'], cocuk: [470, 1000, 2300, .06, 'square'], genckiz: [320, 860, 2000, .075, 'sawtooth'], bey2: [160, 480, 950, .16, 'triangle'],
 };
 
+const MUZIK = .33; // muzik, miriltilarin ve efektlerin altinda kalir
+// Olculen gurluge gore denge: her sakin muzigin uzerinden duyulsun
+const SES_K = { teyze: 2, bey: 2.6, genc: 2.1, kont: 2.5, diva: 1.2, dede: 2.4, nine: 3.6, tuba: 3, uyku: 3.8, dev: 2, hayalet: .85, cocuk: 2.4, genckiz: 2.1, bey2: 4.6 };
+const FX_K = { slot: 2.4, drop: 1.25, nope: 1.9, over: 1.5, press: 1.7, doorclose: 1.8, dooropen: 2.4, ding: .8, tick: 3, balik: 1.5, warn: 2, clock: 1.4, page: 2.4, curtain: 2.6, puff: 2, end: .85, star: .85, love: 1.3, coin: 1.2 };
+
 class Audio {
   constructor() { this.ctx = null; this.sfxOn = true; this.musOn = true; this.tune = null; this.heat = 0; this.rush = 1; }
   unlock() {
@@ -27,7 +32,7 @@ class Audio {
     const x = this.ctx = new A({ latencyHint: 'interactive' });
     const comp = x.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.release.value = .18; comp.connect(x.destination);
     this.sfx = x.createGain(); this.sfx.gain.value = this.sfxOn ? .9 : 0; this.sfx.connect(comp);
-    this.mus = x.createGain(); this.mus.gain.value = this.musOn ? .5 : 0;
+    this.mus = x.createGain(); this.mus.gain.value = this.musOn ? MUZIK : 0;
     this.lp = x.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 9000; this.mus.connect(this.lp); this.lp.connect(comp);
     // apartman boslugu: kisa yanki
     const ir = x.createBuffer(2, x.sampleRate * 1.3, x.sampleRate);
@@ -45,9 +50,9 @@ class Audio {
     const sr = this.ctx.sampleRate, L = floor(sr * dur), b = this.ctx.createBuffer(1, L, sr), d = b.getChannelData(0), n = Math.round(sr / hz(midi)), ring = new Float32Array(n);
     let lp = 0; for (let i = 0; i < n; i++) { lp += (random() * 2 - 1 - lp) * (.25 + bright * .75); ring[i] = lp; }
     for (let i = 0, p = 0; i < L; i++) { const q = (p + 1) % n; d[i] = ring[p] * min(1, (L - i) / (sr * .08)); ring[p] = damp * (.5 * ring[p] + .5 * ring[q]); p = q; }
-    b.midi = midi + 12 * Math.log2(sr / n / hz(midi)); return b;
+    b.midi = midi + 12 * Math.log2(sr / (n - .5) / hz(midi)); return b;
   }
-  set(ses, muz) { this.sfxOn = !!ses; this.musOn = !!muz; if (this.ctx) { this.sfx.gain.setTargetAtTime(ses ? .9 : 0, this.ctx.currentTime, .05); this.mus.gain.setTargetAtTime(muz ? .5 : 0, this.ctx.currentTime, .1); } }
+  set(ses, muz) { this.sfxOn = !!ses; this.musOn = !!muz; if (this.ctx) { this.sfx.gain.setTargetAtTime(ses ? .9 : 0, this.ctx.currentTime, .05); this.mus.gain.setTargetAtTime(muz ? MUZIK : 0, this.ctx.currentTime, .1); } }
   sleep(v) { if (this.ctx) v ? this.ctx.suspend() : this.ctx.resume(); }
   // ---- yapi taslari ----
   pluck(buf, m, t, v, out, pan = 0, wet = .5) {
@@ -70,15 +75,18 @@ class Audio {
       const o = x.createOscillator(), a = x.createBiquadFilter(), b = x.createBiquadFilter(), g = x.createGain(), q = p * (1 + (random() - .5) * .22 + mood * .18 * (i / n) + (mood < 0 ? .12 : 0)), D = d * (.8 + random() * .5);
       o.type = w; o.frequency.setValueAtTime(q, t); o.frequency.linearRampToValueAtTime(q * (mood >= 0 ? 1.12 : .82), t + D);
       a.type = b.type = 'bandpass'; const k = .75 + random() * .6; a.frequency.value = f1 * k; b.frequency.value = f2 * (1.5 - k * .5); a.Q.value = 5; b.Q.value = 7;
-      const lv = kind === 'hayalet' ? .22 : .42; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(lv, t + D * .2); g.gain.linearRampToValueAtTime(.0001, t + D * .95);
+      const lv = (kind === 'hayalet' ? .22 : .42) * SES_K[kind]; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(lv, t + D * .2); g.gain.linearRampToValueAtTime(.0001, t + D * .95);
       if (w === 'sine') o.connect(g); else { o.connect(a); o.connect(b); a.connect(g); b.connect(g); } g.connect(this.sfx); if (kind === 'hayalet' || kind === 'kont') g.connect(this.rev);
       o.start(t); o.stop(t + D); t += D * .92;
     }
   }
   speed(v) { if (!this.ctx) return; const t = this.ctx.currentTime, m = this.motor; m.g.gain.setTargetAtTime(min(.2, v * .1), t, .06); m.o.frequency.setTargetAtTime(44 + v * 17, t, .08); m.o2.frequency.setTargetAtTime(66 + v * 26, t, .08); m.f.frequency.setTargetAtTime(170 + v * 90, t, .1); }
   // ---- olay sesleri ----
-  fx(name, a = 0) {
-    if (!this.ctx || !this.sfxOn) return; const t = this.ctx.currentTime, S = this.sfx, T = TUNES[this.tune] || TUNES.mahalle;
+  fx(name, a) {
+    if (!this.ctx || !this.sfxOn) return; const out = this.sfx, g = this.ctx.createGain(); g.gain.value = FX_K[name] || 1; g.connect(out); this.sfx = g; try { this.olay(name, a); } finally { this.sfx = out; }
+  }
+  olay(name, a = 0) {
+    const t = this.ctx.currentTime, S = this.sfx, T = TUNES[this.tune] || TUNES.mahalle;
     const deg = d => { const n = T.scale.length; return T.root + 12 + T.scale[((d % n) + n) % n] + 12 * floor(d / n); };
     switch (name) {
       case 'pick': this.pluck(this.telHi, 76, t, .5, S, 0, .15); this.hiss(t, .05, .12, 2600, 2); break;

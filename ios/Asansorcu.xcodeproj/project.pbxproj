@@ -31,7 +31,7 @@
 			compatibilityVersion = "Xcode 16.0";
 			developmentRegion = tr;
 			hasScannedForEncodings = 0;
-			knownRegions = (tr, Base, );
+			knownRegions = (tr, en, Base, );
 			mainGroup = A10000000000000000000005;
 			productRefGroup = A10000000000000000000004;
 			projectDirPath = "";

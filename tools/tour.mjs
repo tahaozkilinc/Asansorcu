@@ -1,18 +1,20 @@
 // Oyunu gercek dokunuslarla gezip ekran goruntusu alir. node tools/tour.mjs <klasor> [w h]
 import { createRequire } from 'node:module'; const require = createRequire('/'); const { chromium } = require('playwright');
-const [,, dir, w = 393, h = 852, only = ''] = process.argv; const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const [,, dir, w = 393, h = 852, only = '', dil = 'tr'] = process.argv; const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 export const all = { stars: Array(28).fill(2), next: 27, zones: [0, 1, 2, 3, 4, 5], wallet: 2340 };
 const errs = [];
 async function run(name, save, fn) {
   if (only && !name.includes(only)) return; const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2 }); p.on('pageerror', e => errs.push(name + ': ' + e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => m.type() === 'error' && errs.push(name + ': ' + m.text()));
-  await p.addInitScript(s => { if (s) window.__save = s; }, save && JSON.stringify({ v: 1, up: {}, carried: {}, read: {}, met: {}, owned: ['sade', 'tahta', 'ampul', 'yok'], decor: {}, set: {}, ...save }));
-  await p.goto('file://' + new URL('../dist/index.html', import.meta.url).pathname); await p.waitForFunction(() => window.__app); await p.waitForTimeout(500);
+  await p.addInitScript(([s, l]) => { window.__lang = l; if (s) window.__save = s; }, [save && JSON.stringify({ v: 1, up: {}, carried: {}, read: {}, met: {}, owned: ['sade', 'tahta', 'ampul', 'yok'], decor: {}, set: {}, ...save }), dil]);
+  await p.goto('file://' + new URL('../dist/index.html', import.meta.url).pathname); await p.waitForFunction(() => window.__app);
+  const wait = ms => p.evaluate(n => { __app.pace = () => {}; for (let i = 0; i < n; i++) __app.frame(.04); }, Math.max(1, Math.round(ms / 40))); // oyun saati elle ilerler: yuk altinda da ayni kare
+  await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); await p.waitForTimeout(80); await wait(500);
   const hit = id => p.evaluate(id => { const a = __app, x = a.hits.find(q => q.id === id); return x && [a.ox + (x.x + x.w / 2) * a.k, (x.y + x.h / 2) * a.k]; }, id);
-  const tap = async id => { const q = await hit(id); if (!q) throw new Error(name + ' dugme yok ' + id); await p.mouse.move(...q); await p.mouse.down(); await p.waitForTimeout(30); await p.mouse.up(); await p.waitForTimeout(60); };
+  const tap = async id => { const q = await hit(id); if (!q) throw new Error(name + ' dugme yok ' + id); await p.mouse.move(...q); await p.mouse.down(); await wait(40); await p.mouse.up(); await wait(40); };
   const shot = n => p.screenshot({ path: `${dir}/${name}-${n}.png` });
   const at = (x, y) => p.evaluate(([x, y]) => [__app.ox + x * __app.k, y * __app.k], [x, y]);
-  const drag = async (kind, slot, hold) => { const f = await p.evaluate(([k, sl]) => { const s = __app.scene, a = [...s.actors.values()].find(a => a.k === k && a.mode !== 'exit'); return a && [a.x, a.y - 60, s.cabX + (sl + .5) * s.slotW, s.cabY + s.cabH * .7]; }, [kind, slot]); if (!f) throw new Error(name + ' yok ' + kind); await p.mouse.move(...await at(f[0], f[1])); await p.mouse.down(); await p.mouse.move(...await at(f[2], f[3]), { steps: 8 }); if (hold) { await p.waitForTimeout(350); await shot(hold); } await p.mouse.up(); await p.waitForTimeout(150); };
-  try { await fn({ p, tap, shot, drag, wait: ms => p.waitForTimeout(ms), ev: (f, a) => p.evaluate(f, a) }); } catch (e) { errs.push(name + ': ' + e.message); await shot('hata'); } await p.close();
+  const drag = async (kind, slot, hold) => { const f = await p.evaluate(([k, sl]) => { const s = __app.scene, a = [...s.actors.values()].find(a => a.k === k && a.mode !== 'exit'); return a && [a.x, a.y - 60, s.cabX + (sl + .5) * s.slotW, s.cabY + s.cabH * .7]; }, [kind, slot]); if (!f) throw new Error(name + ' yok ' + kind); await p.mouse.move(...await at(f[0], f[1])); await p.mouse.down(); await p.mouse.move(...await at(f[2], f[3]), { steps: 8 }); await wait(400); if (hold) { await wait(480); await shot(hold); } await p.mouse.up(); await wait(160); };
+  try { await fn({ p, tap, shot, drag, wait, ev: (f, a) => p.evaluate(f, a) }); } catch (e) { errs.push(name + ': ' + e.message); await shot('hata'); } await p.close();
 }
 await Promise.all([
   run('ilk', null, async g => { await g.wait(300); await g.shot('ev'); await g.tap('basla'); await g.wait(2700); await g.shot('ogretici'); await g.drag('muzeyyen', 1, 'surukle'); await g.wait(500); await g.shot('bindi'); await g.tap('f3'); await g.wait(900); await g.shot('yolda'); await g.wait(1100); await g.shot('indi'); }),

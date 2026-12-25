@@ -6,23 +6,24 @@ import { icon } from './gfx/icons.js';
 import { audio } from './audio.js';
 import { haptics } from './haptics.js';
 import { load, store } from './core/save.js';
+import { setLang } from './core/dil.js';
 const { sin, cos, random, min, max, PI } = Math;
 
 export class App {
   constructor() {
     this.cv = document.createElement('canvas'); document.body.append(this.cv); this.c = this.cv.getContext('2d', { alpha: false });
-    this.save = load(); this.t = 0; this.hits = []; this.parts = []; this.shake = 0; this.curtain = 0; this.scene = null; this.bump = {};
+    this.save = load(); this.audio = audio; this.t = 0; this.hits = []; this.parts = []; this.shake = 0; this.curtain = 0; this.scene = null; this.bump = {};
     this.applySet(); this.resize(); addEventListener('resize', () => this.resize());
     const pt = e => [(e.clientX - this.ox) / this.k, (e.clientY - this.oy) / this.k]; let id = null;
     addEventListener('pointerdown', e => { audio.unlock(); if (id !== null) return; id = e.pointerId; this.down(...pt(e)); });
     addEventListener('pointermove', e => { if (e.pointerId === id) this.move(...pt(e)); });
-    const up = e => { if (e.pointerId === id) { id = null; this.up(...pt(e), e.type === 'pointercancel'); } };
+    const up = e => { audio.unlock(); if (e.pointerId === id) { id = null; this.up(...pt(e), e.type === 'pointercancel'); } };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('touchmove', e => e.preventDefault(), { passive: false }); addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('visibilitychange', () => { audio.sleep(document.hidden); if (document.hidden) this.scene?.background?.(); });
     globalThis.__background = () => { this.scene?.background?.(); };
   }
-  applySet() { const s = this.save.set; audio.set(s.ses, s.muzik); haptics.on = !!s.titresim; }
+  applySet() { const s = this.save.set, l = setLang(s.dil); if (this.stage && l !== this.lang) this.stage.cache.clear(); this.lang = l; audio.set(s.ses, s.muzik); haptics.on = !!s.titresim; }
   store() { store(this.save); }
   resize() {
     const iw = innerWidth, ih = innerHeight, w = min(iw, ih * .6), k = w / 390; this.k = k; this.W = 390; this.H = ih / k; this.ox = (iw - w) / 2; this.oy = 0;
@@ -80,7 +81,7 @@ export class App {
       if (p.d > 0 || p.t < 0) continue; const q = p.t / p.l; c.save();
       if (p.k === 'fly') { const e = q * q * (3 - 2 * q), a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, d = e * e; icon.coin(c, p.x0 * a + p.cx * b + p.tx * d, p.y0 * a + p.cy * b + p.ty * d, 8); }
       else if (p.k === 'txt') { const s = q < .15 ? q / .15 * 1.25 : q < .25 ? 1.25 - (q - .15) * 2.5 : 1; c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; c.translate(p.x, p.y - q * 34); c.scale(s, s); text(c, p.s, 0, 0, p.size, p.col, { st: INK }); }
-      else { c.globalAlpha = clamp((1 - q) * 2.2); c.translate(p.x, p.y); c.rotate(p.rot); if (p.k === 'heart') icon.heart(c, 0, 0, p.r * 2); else if (p.k === 'note') icon.note(c, 0, 0, p.r * 2.4, p.col); else if (p.k === 'smoke') { circle(c, 0, 0, p.r * (1 + q * 2)); c.fillStyle = p.col; c.globalAlpha *= .5; c.fill(); } else if (p.k === 'scrap') { c.fillStyle = p.col; c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-p.r, -p.r * .6); c.lineTo(p.r, -p.r * .4); c.lineTo(p.r * .7, p.r * .7); c.lineTo(-p.r * .8, p.r * .5); c.closePath(); c.fill(); c.stroke(); } else { circle(c, 0, 0, p.r * (1 - q * .5)); c.fillStyle = p.col; c.fill(); } }
+      else { c.globalAlpha = clamp((1 - q) * 2.2); c.translate(p.x, p.y); c.rotate(p.rot); if (p.k === 'heart') icon.heart(c, 0, 0, p.r * 2); else if (p.k === 'note') icon.note(c, 0, 0, p.r * 2.4, p.col); else if (p.k === 'smoke') { circle(c, 0, 0, p.r * (1 + q * 2)); c.fillStyle = p.col; c.globalAlpha *= .82; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); } else if (p.k === 'scrap') { c.fillStyle = p.col; c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-p.r, -p.r * .6); c.lineTo(p.r, -p.r * .4); c.lineTo(p.r * .7, p.r * .7); c.lineTo(-p.r * .8, p.r * .5); c.closePath(); c.fill(); c.stroke(); } else { circle(c, 0, 0, p.r * (1 - q * .5)); c.fillStyle = p.col; c.fill(); } }
       c.restore();
     }
   }

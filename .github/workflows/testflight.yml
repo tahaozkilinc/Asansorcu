@@ -1,0 +1,31 @@
+name: TestFlight
+# Mac'siz yayin: imzalar ve App Store Connect'e yukler. Yalniz elle calisir.
+# Gereken depo sirlari: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (.p8 dosyasinin icerigi), APPLE_TEAM_ID
+on:
+  workflow_dispatch:
+    inputs:
+      surum: { description: 'Surum numarasi', default: '1.0.0', required: true }
+permissions: { contents: read }
+jobs:
+  yukle:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      SURUM: ${{ inputs.surum }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npm test && npm run build
+      - name: Arsivle ve yukle
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM; do [ -n "${!v}" ] || { echo "::error::$v sirri eksik"; exit 1; }; done
+          KEY="$RUNNER_TEMP/anahtar.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"; trap 'rm -f "$KEY"' EXIT
+          YETKI=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -destination 'generic/platform=iOS' -archivePath build/A.xcarchive DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION="$SURUM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${YETKI[@]}" -quiet archive
+          plutil -create xml1 e.plist; plutil -insert method -string app-store-connect e.plist; plutil -insert destination -string upload e.plist; plutil -insert teamID -string "$TEAM" e.plist
+          xcodebuild -exportArchive -archivePath build/A.xcarchive -exportOptionsPlist e.plist -exportPath build/cikti "${YETKI[@]}"

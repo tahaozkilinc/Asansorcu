@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Shift } from '../src/core/sim.js';
-import { SHIFTS, ZONES, KINDS, RESIDENTS, HOMES, STORY_AT } from '../src/core/data.js';
-import { STORIES, RULES } from '../src/core/stories.js';
+import fs from 'node:fs';
+import { EN } from '../src/core/en.js';
+import { UPGRADES, DECOR, SHIFTS, ZONES, KINDS, RESIDENTS, HOMES, STORY_AT } from '../src/core/data.js';
+import { STORIES, RULES, ENDING } from '../src/core/stories.js';
 import { play } from './bot.js';
 
 const lab = (o = {}, lv = {}) => new Shift({ z: 0, time: 90, every: 999, max: 0, goals: [1, 2, 3], script: [], mix: [], yeni: [], ...o }, lv, 7);
@@ -54,4 +56,11 @@ test('nine komsusunun sabrini geri getirir', () => {
 test('her vardiya acemi botla bile bir fener verir, usta ustun gelir', () => {
   const lv = { motor: 1, halat: 1, kapi: 1, kabin: 0, radyo: 1 }; const avg = (c, sk) => [1, 2, 3, 4, 5].reduce((a, i) => a + play(c, lv, i * 31, sk).tips, 0) / 5; let up = 0;
   SHIFTS.forEach((c, i) => { const lo = avg(c, .2), hi = avg(c, .95); assert.ok(lo >= c.goals[0], `${i}: ${lo} < ${c.goals[0]}`); if (hi > lo) up++; }); assert.ok(up > SHIFTS.length * .7);
+});
+test('butun metinlerin Ingilizcesi var', () => {
+  const need = new Set(); for (const o of [KINDS, ZONES, UPGRADES]) for (const k in o) { need.add(o[k].name); if (o[k].desc) need.add(o[k].desc); }
+  for (const c in DECOR) { need.add(DECOR[c].name); DECOR[c].items.forEach(i => need.add(i.name)); }
+  for (const k in STORIES) { need.add(RULES[k]); STORIES[k].forEach(s => need.add(s)); } ENDING.forEach(e => need.add(e.t));
+  for (const f of ['play', 'menus']) for (const m of fs.readFileSync(new URL(`../src/scenes/${f}.js`, import.meta.url), 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*[çğıöşüÇĞİÖŞÜ](?:[^'\\\n]|\\.)*)'/g)) need.add(m[1].replace(/\\'/g, "'"));
+  need.delete('Asansörcü'); for (const s of need) assert.ok(EN[s], 'cevirisi yok: ' + s);
 });

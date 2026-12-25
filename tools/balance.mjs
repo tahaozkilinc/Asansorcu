@@ -27,9 +27,10 @@ if (process.argv.includes('--yaz')) { // hedefleri acemi botun ortalamasina gore
   src = src.replace(/goals: \[\d+, \d+, \d+\], yeni/g, m => {
     if (i >= SHIFTS.length) return m;
     const L = typical[Math.min(i, typical.length - 1)], lv = Object.fromEntries(UP_ORDER.map((k, j) => [k, L[j]]));
-    const t = avg(s => play(SHIFTS[i], lv, s * 131, .2)).tips; i++;
-    const r = q => Math.max(10, Math.round(t * q / 10) * 10);
-    return `goals: [${r(.3)}, ${r(.6)}, ${r(.88)}], yeni`;
+    const orta = sk => { const a = []; for (let q = 0; q < 24; q++) a.push(play(SHIFTS[i], lv, q * 131 + 7, sk).tips); return a.sort((x, y) => x - y)[12]; };
+    const lo = orta(-.6), hi = orta(.4) * [0, .75, .8, .86][i] || orta(.4) * .94; i++; // acemi rahatca gecer; ucuncu fener ustalik ister
+    const r = q => Math.max(10, Math.round(q / 10) * 10);
+    return `goals: [${r(lo * .4)}, ${r(Math.min(lo * .78, hi * .82))}, ${r(hi)}], yeni`;
   });
   fs.writeFileSync(f, src);
 }

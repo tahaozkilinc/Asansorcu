@@ -1,7 +1,8 @@
 name: iOS
+# macOS dakikasi pahali: yalniz iOS kabugu degisince ya da elle calisir.
 on:
   push:
-    paths: ['ios/**', 'src/**', 'tests/**', 'package.json', '.github/workflows/ios.yml']
+    paths: ['ios/**/*.swift', 'ios/Info.plist', 'ios/**/project.pbxproj', 'tools/ios-deneme.js', '.github/workflows/ios.yml']
   workflow_dispatch:
 concurrency:
   group: ios-${{ github.ref }}
@@ -9,33 +10,47 @@ concurrency:
 permissions: { contents: read }
 jobs:
   derle:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: npm ci && npm test && npm run build
-      - name: Simulator icin derle
-        run: xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - name: Ac ve goruntule
+      - run: npm ci && npm test && npm run build && git diff --exit-code --stat ios/Asansorcu/www
+      - name: Telefon surumu (imzasiz arsiv)
         run: |
+          xcodebuild -version
+          xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -destination 'generic/platform=iOS' -archivePath build/A.xcarchive CODE_SIGNING_ALLOWED=NO -quiet archive 2>&1 | tee arsiv.log
+          APP=build/A.xcarchive/Products/Applications/Asansorcu.app
+          test -d "$APP" && find "$APP" -name index.html | grep . && test -f "$APP/PrivacyInfo.xcprivacy"
+          if strings "$APP/Asansorcu" | grep ASANSORCU_BETIK; then echo '::error::deneme kodu telefona sizmis'; exit 1; fi
+          echo "::notice::arsiv $(du -sh "$APP" | cut -f1), $(xcodebuild -version | tr '\n' ' '), uyari $(grep -c 'warning:' arsiv.log || true)"
+      - name: Simulatorde oynat ve olc
+        run: |
+          xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
           APP=build/Build/Products/Release-iphonesimulator/Asansorcu.app
-          find "$APP" -name index.html | grep .
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" com.asansorcu.oyun
-          sleep 25; xcrun simctl io "$ID" screenshot ekran.png
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']]; b=[x for x in a if 'Pro Max' in x['name']] or a; print(b[-1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b >/dev/null
+          xcrun simctl install "$ID" "$APP"
+          SIMCTL_CHILD_ASANSORCU_BETIK="$(cat tools/ios-deneme.js)" xcrun simctl launch "$ID" com.asansorcu.oyun -AppleLanguages '(tr)'
+          sleep 24; xcrun simctl io "$ID" screenshot oyun.png; sleep 22
+          V=$(xcrun simctl get_app_container "$ID" com.asansorcu.oyun data)
+          echo "::notice::olcum $(cat "$V/Documents/deneme.txt")"
+          # kapat, betiksiz ve Ingilizce ac: kayit durmali
+          xcrun simctl terminate "$ID" com.asansorcu.oyun; xcrun simctl launch "$ID" com.asansorcu.oyun -AppleLanguages '(en)'; sleep 9
+          xcrun simctl io "$ID" screenshot kayit.png
           xcrun simctl spawn "$ID" launchctl list | grep com.asansorcu.oyun
-          # oyunun JS tarafi acilmis ve ekran gercekten cizilmis olmali
-          xcrun simctl spawn "$ID" log show --last 3m --predicate 'process == "Asansorcu"' | grep asansorcu-hazir
-          sips -s format bmp ekran.png --out ekran.bmp >/dev/null
-          python3 - <<'PY'
-          d = open('ekran.bmp', 'rb').read(); o = int.from_bytes(d[10:14], 'little'); n = int.from_bytes(d[28:30], 'little') // 8
-          renk = {d[i:i + 3] for i in range(o, len(d) - n, n * 97)}
-          w, h = (int.from_bytes(d[i:i + 4], 'little', signed=True) for i in (18, 22))
-          print(f'::notice::ekran {w}x{abs(h)}, {len(renk)} farkli renk'); assert len(renk) > 400, 'ekran bos gorunuyor'
-          PY
+          python3 -c "import json; d=json.load(open('$V/Documents/deneme.txt')); assert not d['hata'] and d['tasinan'] > 3 and d['dil'] == 'tr', d"
+      - name: Kucuk goruntu (oyun)
+        if: always()
+        run: &goster |
+          for q in 45 30 18; do sips -Z 760 -s format jpeg -s formatOptions $q "$RESIM.png" --out k.jpg >/dev/null; [ $(stat -f%z k.jpg) -lt 27000 ] && break; done
+          base64 -i k.jpg | tr -d '\n' | fold -w 3900 | awk -v r="$RESIM" '{ printf "::notice::%s %02d %s\n", r, NR, $0 }'
+        env: { RESIM: oyun }
+      - name: Kucuk goruntu (kayit)
+        if: always()
+        run: *goster
+        env: { RESIM: kayit }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ekran, path: ekran.png, if-no-files-found: ignore }
+        with: { name: ekran, path: '*.png', if-no-files-found: ignore }
