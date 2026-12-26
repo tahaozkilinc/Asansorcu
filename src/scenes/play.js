@@ -11,18 +11,20 @@ import { ruleCard } from '../gfx/card.js';
 import { audio } from '../audio.js';
 import { haptics } from '../haptics.js';
 import { T, ondalik, vardiyaAdi } from '../core/dil.js';
+import { gunluk, gunBitti, isle, doldur } from '../core/gorev.js';
+import { gorevMetni } from './defter.js';
 const { sin, cos, abs, min, max, round, random, PI, hypot } = Math;
 
 export class Play {
-  constructor(app, idx, nav) { this.app = app; this.idx = idx; this.nav = nav; this.endless = idx === 'sonsuz'; }
+  constructor(app, idx, nav) { this.app = app; this.idx = idx; this.nav = nav; this.endless = idx === 'sonsuz'; this.gunluk = idx === 'gunluk'; }
   config() {
-    if (!this.endless) return SHIFTS[this.idx];
+    if (this.gunluk) return gunluk(this.app.save); if (!this.endless) return SHIFTS[this.idx];
     const zs = this.app.save.zones.filter(z => z < 5), z = zs[Math.floor(random() * zs.length)], mix = new Map();
     for (const s of SHIFTS) if (zs.includes(s.z)) for (const [k, w] of s.mix) mix.set(k, max(mix.get(k) || 0, w > 1 ? 2 : .5));
     return { ...ENDLESS, z, mix: [...mix] };
   }
   enter() {
-    const a = this.app; this.cfg = this.config(); this.sim = new Shift(this.cfg, a.save.up, (Date.now() ^ (random() * 1e9)) >>> 0); this.actors = new Map(); this.held = null; this.layout(); this.light = 1; this.jolt = 0; this.doorSnd = 0; this.weightV = 0; this.finT = 0; this.res = null; this.shownTips = 0; this.goalsHit = 0; this.lastSec = 99; this.chaosT = 0; this.marks = null; this.idle = 0; this.phase = 'intro'; this.phT = 0; this.paused = false; this.swayV = 0; this.sway = 0; this.fishes = [];
+    const a = this.app; this.cfg = this.config(); this.sim = new Shift(this.cfg, a.save.up, (Date.now() ^ (random() * 1e9)) >>> 0); this.actors = new Map(); this.held = null; this.layout(); this.light = 1; this.jolt = 0; this.doorSnd = 0; this.weightV = 0; this.finT = 0; this.res = null; this.shownTips = 0; this.goalsHit = 0; this.lastSec = 99; this.chaosT = 0; this.marks = null; this.idle = 0; this.phase = 'intro'; this.phT = 0; this.paused = false; this.swayV = 0; this.sway = 0; this.fishes = []; this.asama = 0; this.senlik = 0; doldur(a.save);
     this.news = this.cfg.yeni.filter(k => !a.save.hint[k]); this.cards = this.news.length > 1 && this.news.includes('muzeyyen') ? ['muzeyyen'] : this.news.slice();
     for (const e of this.sim.drain()) this.on(e); for (const x of this.actors.values()) x.ox = 0;
     audio.play(TINTS[this.cfg.z].tune); audio.heat = 0; audio.rush = 1;
@@ -74,7 +76,9 @@ export class Play {
       case 'impatient': audio.fx('warn'); haptics.play('warn', .5); audio.babble(V(e.p.k), -.8, 3); break;
       case 'quit': case 'storm': { a.mode = 'exit'; a.angry = 1; a.et = 0; a.dir = a.x < 195 ? -1 : 1; a.sx = a.x; a.sy = a.y; a.fromHall = e.type === 'quit'; a.p.floor = e.p.floor; audio.fx('quit'); haptics.play('nope'); audio.babble(V(e.p.k), -1, 4); break; }
       case 'furious': audio.babble(V(e.p.k), -1, 4); A.puff(a.x, a.y - 120, 6, { k: 'smoke', col: '#4a3550', g: -120, v: 50, r: 6 }); break;
-      case 'combolost': A.float(330, A.st + 62, 'x1', '#ff8a6a', 22); break;
+      case 'combolost': this.asama = 0; A.float(330, A.st + 62, 'x1', '#ff8a6a', 22); break;
+      case 'demlendi': audio.fx('demlendi'); haptics.play('coin', .8); A.bump.cay = 1.6; break;
+      case 'cay': audio.fx('cay'); haptics.play('harmony'); A.bump.cay = 1; this.cayT = .8; e.ps.forEach((p, i) => { const x = this.actor(p); if (x) x.cay = 1.9 + i * .06; }); break;
       case 'chaos': this.chaos(e); break;
       case 'timebonus': A.float(195, this.cabY + 90, '+' + e.tip, '#ffe27a', 38); break;
       case 'over': this.finT = .001; this.drop(true); audio.speed(0); audio.fx('end'); haptics.play('arrive'); break;
@@ -93,7 +97,7 @@ export class Play {
   // ---- dongu ----
   update(dt) {
     const A = this.app, s = this.sim; this.phT += dt; if (this.paused) return;
-    if (this.phase === 'intro' && !this.cards.length && this.phT > 1.5 && dt) this.start();
+    if (this.phase === 'intro' && !this.cards.length && this.phT > (this.endless ? 1.5 : 2.1) && dt) this.start();
     if (this.phase === 'play' && !s.over && dt) { s.step(dt); for (const e of s.drain()) this.on(e); if (this.held && this.held.p.where === 'gone') { this.held = null; s.dragging = null; } }
     if (s.over && !this.res) { this.finT += dt; if (this.finT > 1.5) this.finish(); }
     if (this.res) this.res.t += dt;
@@ -102,6 +106,7 @@ export class Play {
     if (this.phase === 'play' && !s.over) { audio.speed(abs(s.vel)); audio.heat = clamp(s.combo / 9 + (s.time < 15 ? .35 : 0)); audio.rush = s.time < 12 && !s.cfg.tut ? 1.16 : 1; const sec = Math.ceil(s.time); if (sec !== this.lastSec) { this.lastSec = sec; if (sec <= 10 && sec > 0) { audio.fx('clock', sec % 2); haptics.play('tick', .7); } } }
     const cur = s.over || this.chaosT > 0 ? (.45 + random() * .5) : s.time < 10 ? .72 + sin(A.t * 17) * .12 : 1; this.light = lerp(this.light, s.over ? .25 : cur, min(1, dt * 14));
     if (this.phase === 'play' && !this.endless) while (this.goalsHit < 3 && s.tips >= s.cfg.goals[this.goalsHit]) { this.goalsHit++; A.bump.goal = 1; audio.fx('star', this.goalsHit); haptics.play('star'); A.puff(this.goalsHit * 30 - 6, A.st + 58, 10, { v: 90, r: 3 }); }
+    const as = s.combo >= 15 ? 3 : s.combo >= 10 ? 2 : s.combo >= 5 ? 1 : 0; if (as > this.asama && this.phase === 'play') { A.float(195, this.cabY + this.cabH * .34, ['Güzel!', 'Harika!', 'Şahane!'][as - 1], ['#8fe0d0', '#ffe27a', '#ff9a6a'][as - 1], 34 + as * 5); A.puff(195, this.cabY + 40, 14 + as * 10, { k: 'scrap', col: ['#ffe27a', '#ff8a5c', '#8fe0d0', '#d98ac0'], v: 240, r: 4.4, l: 1.3 }); audio.fx('star', as - 1); haptics.play('star'); } this.asama = as; this.senlik = lerp(this.senlik, clamp((s.combo - 3) / 9), min(1, dt * 3)); this.cayT = max(0, (this.cayT || 0) - dt);
     this.relate(); for (const a of this.actors.values()) this.tick(a, dt); for (const f of this.fishes) f.t += dt; this.fishes = this.fishes.filter(f => f.t < 1.5);
     this.arrange();
   }
@@ -116,7 +121,7 @@ export class Play {
     for (const w of this.rel.wet) { const a = this.actor(w.p); if (a) a.wet = .3; }
   }
   tick(a, dt) {
-    const s = this.sim, p = a.p; a.t = this.app.t + a.seed; a.bt -= dt; if (a.bt < 0) { a.blink = 1; a.bt = 1.6 + random() * 3.4; } a.blink = max(0, a.blink - dt * 8); a.sq = max(0, a.sq - dt * 4); a.wet = max(0, (a.wet || 0) - dt); if (a.popped) a.popped = max(0, a.popped - dt); if (a.press) a.press = max(0, a.press - dt * .9);
+    const s = this.sim, p = a.p; a.t = this.app.t + a.seed; a.bt -= dt; if (a.bt < 0) { a.blink = 1; a.bt = 1.6 + random() * 3.4; } a.blink = max(0, a.blink - dt * 8); a.sq = max(0, a.sq - dt * 4); if (a.cay) a.cay = max(0, a.cay - dt); a.wet = max(0, (a.wet || 0) - dt); if (a.popped) a.popped = max(0, a.popped - dt); if (a.press) a.press = max(0, a.press - dt * .9);
     const target = a.good ? 1 : a.bad ? -.9 : lerp(-1, .8, clamp(p.patience * 1.5)), scare = a.bad && !['sabri', 'nermin', 'hilmi', 'defne'].includes(a.k) || this.chaosT > 0 && a.mode === 'cabin' ? 1 : 0; a.mood = lerp(a.mood, a.angry ? -1 : a.mode === 'exit' ? 1 : target, min(1, dt * 7)); a.fear = lerp(a.fear, scare, min(1, dt * 9));
     let walking = 0;
     if (a === this.held?.a) {
@@ -143,6 +148,12 @@ export class Play {
     drawPuppet(this.app.rig, c, a.k, { t, mood: a.mood, fear: a.fear, blink: a.blink > .5 ? 1 : 0, gx: look, gy: lift ? .7 : h ? -.3 : 0, patience: a.p.patience, talk: 0, walk: a.walk || (lift ? t * 9 : 0), sway: (lift ? -a.rot : this.sway) * Math.sign(f), play: a.k === 'piyano' ? (moving ? 1 : .15) : moving ? 1 : .35, press: a.press ? 1 : 0, awake: a.bad && a.k === 'pakize' ? 1 : 0, cat: a.bad && a.k === 'sabri' ? 1 : 0, happy: a.good, boo: a.bad ? 1 : 0, lost: a.mode === 'exit', popped: a.popped > 0 }); c.restore();
     if (a.wet > 0 && !lift && !ince) for (let i = 0; i < 2; i++) { const q = (t * 1.6 + i * .5) % 1; c.globalAlpha = 1 - q; if (this.sim.inCabin().some(p => p.k === 'yagmur')) icon.drop(c, a.x - 14 + i * 28, a.y - 120 * sc + q * 60, 6); else icon.note(c, a.x - 14 + i * 28, a.y - 110 * sc - q * 26, 11, '#cf2f3a'); c.globalAlpha = 1; }
   }
+  balon(c, a) { // sabri biten: titreyen saatli balon; cay icen: bardak
+    if (a.mode === 'exit' || this.phase !== 'play') return; const t = this.app.t, y = a.y - min(a.k === 'piyano' ? 168 : 156, PUPPETS[a.k].h) * a.sc - (a.k === 'sabri' ? 14 + 52 * a.sc : 14);
+    if (a.cay > 0) { const q = a.cay > 1.7 ? (1.9 - min(1.9, a.cay)) / .2 : min(1, a.cay / .3); icon.tea(c, a.x, y + sin(t * 5 + a.seed) * 2, 15 * q, clamp(a.cay / 1.9) * .99, t); return; }
+    const p = a.p.patience; if (p >= .3 || this.sim.over) return; const son = p < .12, X = a.x + sin(t * (son ? 46 : 30)) * (son ? 1.8 : .9), q = 1 + sin(t * 8) * .05; c.save(); c.translate(X, y); c.scale(q, q); c.beginPath(); c.moveTo(-5, 10); c.lineTo(0, 19); c.lineTo(5, 10); c.closePath(); c.fillStyle = son ? '#ff5a3c' : '#fff3d4'; c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke(); circle(c, 0, 0, 13); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-5, 10); c.lineTo(0, 19); c.lineTo(5, 10); c.fill();
+    circle(c, 0, 0, 8.4); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 8.4, -PI / 2, -PI / 2 + TAU * max(.04, p / .3)); c.closePath(); c.fillStyle = son ? '#c4202f' : '#f0932b'; c.fill(); circle(c, 0, 0, 8.4); c.lineWidth = 1.6; c.stroke(); c.restore();
+  }
   drawPlate(c, a) { if (a.mode === 'exit' || a.k === 'hayali') return; const p = a.p, glow = this.sim.open && p.where === 'cabin'; plate(c, a.x + (a.k === 'piyano' ? -4 : 0), a.y + 12, 13, floorLabel(this.sim.floors[p.to]), p.patience, this.app.t, glow); }
   draw(c) {
     const A = this.app, s = this.sim, { W, H } = A, t = A.t, z = this.cfg.z, { cabX, cabW, cabH, hallY, hallH } = this; const cabY = this.cabY + clamp(this.jolt, -2, 2) * 4 + (this.wob ? sin(t * 50) * this.wob * 3 : 0) + (abs(s.vel) > .2 ? sin(t * 31) * .5 : 0);
@@ -164,14 +175,15 @@ export class Play {
     const golgeli = cab.filter(a => !KINDS[a.k].ghost); if (golgeli.length) golgeK.cast(c, cabX, cabY, cabW, cabH, 195, cabY + 20, 1.05, '#4a0f30', .42 * this.light, l => { for (const a of golgeli) this.drawActor(l, a, true); });
     c.save(); c.translate(0, cabY - this.cabY); for (const a of cab.sort((x, y) => (KINDS[x.k].ghost ? 1 : 0) - (KINDS[y.k].ghost ? 1 : 0))) this.drawActor(c, a); c.restore();
     c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 42, cabH - 16, .2 * this.light, t); c.restore(); motes(c, cabX, cabY + 20, cabW, cabH - 50, t, .8 * this.light);
-    c.save(); c.translate(0, cabY - this.cabY); for (const a of cab) this.drawPlate(c, a); c.restore();
+    c.save(); c.translate(0, cabY - this.cabY); for (const a of cab) { this.drawPlate(c, a); this.balon(c, a); } c.restore();
     for (const f of this.fishes) if (f.t > 0) { c.save(); const q = f.t / 1.5; c.translate(195 + f.d * sin(q * 7 + f.ph) * 130, f.y + cos(q * 13 + f.ph) * 34); c.rotate(sin(f.t * 16) * .8 + 1.3); c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; if (f.bat) { c.rotate(-1.3); const w = 10 + abs(sin(f.t * 26)) * 12; c.beginPath(); c.moveTo(0, 5); c.quadraticCurveTo(-w * .6, -3, -w, -8); c.quadraticCurveTo(-w * .7, 3, -w * .3, 3); c.lineTo(0, -4); c.lineTo(w * .3, 3); c.quadraticCurveTo(w * .7, 3, w, -8); c.quadraticCurveTo(w * .6, -3, 0, 5); c.fillStyle = f.pale ? '#eefaf0' : '#2b2350'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); } else { A.rig.use(c, 'muzeyyen'); A.rig.p('fish', 0, 16); } c.restore(); }
     c.restore();
     if (this.phase !== 'intro' || !this.cards.length) A.stage.gate(c, cabX, cabY, cabW, cabH, this.phase === 'intro' ? 0 : s.door);
-    A.stage.cabinFrame(c, cabX, cabY, cabW, cabH, z); this.relMarks(c, cabY - this.cabY);
+    A.stage.cabinFrame(c, cabX, cabY, cabW, cabH, z); this.relMarks(c, cabY - this.cabY); if (this.senlik > .02) this.isiklar(c, cabY);
+    if (this.cayT > 0) glow(c, 195, cabY + cabH, 260 * (1.2 - this.cayT), '255,150,80', this.cayT);
     // koridorlar
     c.save(); c.beginPath(); c.rect(0, hallY, W, hallH); c.clip(); const lo = Math.floor(s.pos), fr = [lo, lo + 1]; for (const i of fr) { const y = hallY + (s.pos - i) * hallH; if (y >= hallY + hallH || y <= hallY - hallH) continue; if (i >= 0 && i < s.floors.length) c.drawImage(A.stage.hall(z, s.floors[i], i, W, hallH), 0, y, W, hallH); else { c.fillStyle = '#1b0f22'; c.fillRect(0, y, W, hallH); } }
-    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); const hg = hall.filter(a => !KINDS[a.k].ghost); if (hg.length) golgeS.cast(c, 0, hallY, W, hallH, 195, hallY + hallH * .2, 1.045, '#1e0630', .4, l => { for (const a of hg) this.drawActor(l, a, true); }); for (const a of hall) this.drawActor(c, a); for (const a of hall) this.drawPlate(c, a); c.restore();
+    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); const hg = hall.filter(a => !KINDS[a.k].ghost); if (hg.length) golgeS.cast(c, 0, hallY, W, hallH, 195, hallY + hallH * .2, 1.045, '#1e0630', .4, l => { for (const a of hg) this.drawActor(l, a, true); }); for (const a of hall) this.drawActor(c, a); for (const a of hall) { this.drawPlate(c, a); this.balon(c, a); } c.restore();
     const dim = c.createLinearGradient(0, hallY, 0, hallY + 22); dim.addColorStop(0, 'rgba(20,5,25,.6)'); dim.addColorStop(1, 'rgba(20,5,25,0)'); c.fillStyle = dim; c.fillRect(0, hallY, W, 22);
     vignette(c, W, this.panY, .62);
     // yanlar
@@ -181,14 +193,27 @@ export class Play {
     if (h) { const a = h.a; c.strokeStyle = INK; c.lineWidth = 5; c.lineCap = 'round'; const bx = a.x - 2, by = a.y - 88 * a.sc, ex = lerp(h.fx, 195, .25), ey = H + 20; c.beginPath(); c.moveTo(bx, by); c.lineTo(ex, ey); c.stroke(); c.strokeStyle = GOLD; c.lineWidth = 2.2; c.stroke(); this.drawActor(c, a); this.drawPlate(c, a); }
     void H;
   }
+  isiklar(c, y) { // kombo buyudukce cercevenin ampulleri yanar, sirayla kosar
+    const t = this.app.t, { cabX: x, cabW: w, cabH: h } = this, q = this.senlik, R = 15 + q * 8, hiz = 5 + q * 7, yak = (i, X, Y) => { const v = .35 + .65 * max(0, sin(t * hiz - i * .9)); glow(c, X, Y, R, i % 2 ? '255,214,110' : '255,120,80', q * v); c.globalAlpha = min(1, q * 1.6); circle(c, X, Y, 3.6); c.fillStyle = v > .6 ? '#fffbe0' : i % 2 ? '#e9a23a' : '#d8553a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.3; c.stroke(); c.globalAlpha = 1; };
+    let i = 0; for (let k = 1; k < 10; k++) yak(i++, x - 7, y + h - k * h / 10); for (let k = 0; k < 9; k++) if (k < 3 || k > 5) yak(i++, x + 12 + k * (w - 24) / 8, y - 7); for (let k = 1; k < 10; k++) yak(i++, x + w + 7, y + k * h / 10);
+  }
   relMarks(c, dy) {
     const t = this.app.t, h = this.held, pos = p => { const a = this.actor(p); if (a === h?.a && this.preview) return this.cabX + (this.preview.get(p) + this.sim.w(p) / 2) * this.slotW; return a ? a.x : 195; }, y = this.cabY + this.cabH * .2 + dy, tl = this.sim.tensionLevel();
     for (const g of this.rel.good) icon.heart(c, (pos(g.a) + pos(g.b)) / 2, y, 13 + sin(t * 6) * 1.6);
     if (this.chaosT > 0) return; for (const b of this.rel.bad) { const x = b.b ? (pos(b.a) + pos(b.b)) / 2 : (pos(b.a) + this.cabX + this.cabW) / 2 + 4; const q = 15 + sin(t * 12) * 1.5 + tl * 13; icon.burst(c, x + (random() - .5) * tl * 5, y, q, t); }
   }
+  dugmeler() { const n = this.sim.open.length, yer = this.cfg.cay ? 64 : 0, W = this.app.W, bw = min(74, (W - 12 - yer) / n); return { bw, x0: (W - yer) / 2 - bw * n / 2 }; }
+  cayOcagi(c, y) {
+    const A = this.app, s = this.sim, t = A.t, hazir = s.cay >= 1; c.strokeStyle = 'rgba(233,176,74,.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(A.W - 65, y + 40); c.lineTo(A.W - 65, y + 100); c.stroke();
+    A.btn('cay', A.W - 63, y + 11, 60, 92, () => { if (this.phase !== 'play' || this.paused || this.res || this.held) return; this.idle = 0; if (s.cayDagit()) { A.save.hint.cay = 1; for (const e of s.drain()) this.on(e); } else { audio.fx('slot'); haptics.play('tick'); } }, (c, w) => {
+      const cx = w / 2, cy = 60, r = 25; if (hazir) glow(c, cx, cy, 52 + sin(t * 5) * 4, '255,150,70', .9); circle(c, cx, cy + 3, r); c.fillStyle = 'rgba(10,0,14,.7)'; c.fill(); circle(c, cx, cy, r); c.fillStyle = hazir ? '#1f8f8a' : '#4a2a55'; c.fill(); A.sheen(c, cy * 2, .8); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke();
+      c.beginPath(); c.arc(cx, cy, r - 3.4, -PI / 2, -PI / 2 + TAU * max(.001, s.cay)); c.strokeStyle = hazir ? '#ffe27a' : GOLD; c.lineWidth = 3; c.stroke(); icon.tea(c, cx, cy - 1, hazir ? 15 + sin(t * 5) * .8 : 13.5, s.cay, t);
+    }, { now: true });
+    if (hazir && !A.save.hint.cay && this.phase === 'play' && !s.over && !this.held) { const q = (t * 1.1) % 1; icon.hand(c, A.W - 31, y + 78 + (q < .3 ? 10 - q * 33 : 0), 40, q > .3 ? (q - .3) / .7 : 0); }
+  }
   panel(c) {
-    const A = this.app, s = this.sim, { W } = A, y = this.panY, n = s.open.length, t = A.t; A.stage.panel(c, W, y, A.H - y);
-    const bw = min(74, (W - 12) / n), x0 = W / 2 - bw * n / 2, dest = new Set(s.inCabin().map(p => p.to)), H = 92; if (this.held && this.held.p) dest.add(this.held.p.to);
+    const A = this.app, s = this.sim, { W } = A, y = this.panY, n = s.open.length, t = A.t; A.stage.panel(c, W, y, A.H - y); if (this.cfg.cay) this.cayOcagi(c, y);
+    const { bw, x0 } = this.dugmeler(), dest = new Set(s.inCabin().map(p => p.to)), H = 92; if (this.held && this.held.p) dest.add(this.held.p.to);
     s.open.forEach((f, i) => { const x = x0 + i * bw, by = y + 11, here = s.state === 'open' && s.floor === f, lit = dest.has(f), wait = [...this.actors.values()].filter(a => a.mode === 'hall' && a.p.floor === f && a !== this.held?.a);
       A.btn('f' + f, x, by, bw, H, () => { if (this.phase === 'play' && !this.paused && !this.res && !this.held) { this.idle = 0; s.tapFloor(f); for (const e of s.drain()) this.on(e); } }, (c, w) => { const cx = w / 2, cy = 62, r = min(27, w * .43);
         if (lit) glow(c, cx, cy, r * 2.1, '255,190,70', .8 + sin(t * 6) * .2);
@@ -208,7 +233,7 @@ export class Play {
     if (s.time < 11 && !s.over && this.phase === 'play') { const q = s.time % 1; c.save(); c.globalAlpha = .25 + q * .5; text(c, String(Math.ceil(s.time)), 195, this.cabY + this.cabH * .42, 90 + q * 40, '#e2322f', { st: '#fff0c4', lw: 7 }); c.restore(); }
   }
   hints(c) { // hayalet el: yazisiz ogretim
-    const s = this.sim, t = this.app.t, h = this.held; if (s.over || this.res || s.delivered > 2) return; const n = s.open.length, bw = min(74, 378 / n), bx = f => 195 - bw * n / 2 + (s.open.indexOf(f) + .5) * bw, by = this.panY + 73, cab = s.inCabin();
+    const s = this.sim, t = this.app.t, h = this.held; if (s.over || this.res || s.delivered > 2) return; const { bw, x0 } = this.dugmeler(), bx = f => x0 + (s.open.indexOf(f) + .5) * bw, by = this.panY + 73, cab = s.inCabin();
     if (h || (this.idle < 1 && s.delivered)) return; const tap = f => { const q = (t * 1.1) % 1; icon.hand(c, bx(f) + 2, by + 6 + (q < .3 ? 10 - q * 33 : 0), 44, q > .3 ? (q - .3) / .7 : 0); };
     if (s.state !== 'open') return; const w = s.inHall(s.floor);
     if (cab.length) { tap(cab[0].to); return; } if (w.length) { const a = this.actor(w[0]); if (abs(a.ox) > 4) return; const q = (t * .55) % 1, e = ease(clamp((q - .15) / .6)), x = lerp(a.x, this.cabX + this.slotW * 1.5, e), y = lerp(a.y - 60, this.cabY + this.cabH * .6, e); c.globalAlpha = q > .85 ? (1 - q) / .15 : 1; if (e > 0) { c.strokeStyle = 'rgba(255,240,180,.8)'; c.lineWidth = 5; c.setLineDash([2, 11]); c.lineCap = 'round'; c.beginPath(); c.moveTo(a.x, a.y - 60); c.lineTo(x, y); c.stroke(); c.setLineDash([]); } icon.hand(c, x, y, 46, 0); c.globalAlpha = 1; return; }
@@ -222,24 +247,25 @@ export class Play {
     if (this.res) this.result(c);
   }
   introCard(c) {
-    const A = this.app, { W, H } = A, q = clamp(this.phT / .35), z = this.cfg.z; A.hits = []; if (!this.cards.length) { const k = this.phT < 1.15 ? outBack(q) : 1 - clamp((this.phT - 1.15) / .3); c.save(); c.translate(195, this.cabY + this.cabH * .5); c.scale(k, k); c.rotate(-.03); text(c, this.endless ? 'Bitmeyen Vardiya' : this.cfg.finale ? 'Herkes 50\'ye!' : ZONES[z].name, 0, -26, 36, KREM, { st: INK, lw: 9 }); if (!this.endless) text(c, vardiyaAdi(this.idx + 1), 0, 22, 30, '#ffcf4d', { st: INK, lw: 8 }); c.restore(); return; }
+    const A = this.app, { W, H } = A, q = clamp(this.phT / .35), z = this.cfg.z; A.hits = []; if (!this.cards.length) { const son = this.endless ? 1.15 : 1.75, k = this.phT < son ? outBack(q) : 1 - clamp((this.phT - son) / .3); c.save(); c.translate(195, this.cabY + this.cabH * .5); c.scale(k, k); c.rotate(-.03); text(c, this.endless ? 'Bitmeyen Vardiya' : this.gunluk ? 'Günün vardiyası' : this.cfg.finale ? 'Herkes 50\'ye!' : ZONES[z].name, 0, -26, 36, KREM, { st: INK, lw: 9 }); if (!this.endless) { text(c, this.gunluk ? this.cfg.kural.name : vardiyaAdi(this.idx + 1), 0, 22, 30, '#ffcf4d', { st: INK, lw: 8, max: 300 }); if (this.gunluk) text(c, this.cfg.kural.desc, 0, 50, 17, KREM, { st: INK, lw: 5, font: 'Alegreya', w: 800, max: 310 }); const Y = this.gunluk ? 82 : 66; this.cfg.goals.forEach((g, i) => { const X = (i - 1) * 92; icon.lamp(c, X - 22, Y, 20, true, A.t + i); text(c, String(g), X - 6, Y + 2, 24, KREM, { a: 'left', st: INK, lw: 6 }); }); } c.restore(); return; }
     c.fillStyle = `rgba(20,6,26,${.8 * q})`; c.fillRect(0, 0, W, H); const k = this.cards[0], ph = min(410, H - 120), y = (H - ph) / 2 - 10, e = outBack(q); c.save(); c.translate(0, (1 - e) * 200); A.plank(c, 20, y, 350, ph, '#4a1c3c'); const names = k === 'muzeyyen' && this.news.includes('sabri') ? ['muzeyyen', 'sabri'] : [k]; text(c, names.map(n => T(KINDS[n].name)).join('  ·  '), 195, y + 40, 30, GOLD, { max: 310 }); ruleCard(A, c, k, 36, y + 70, 318, ph - 170, A.t); c.restore();
     A.label('tamam', 105, y + ph - 82, 180, 56, 'Anladım', () => { this.cards.shift(); this.phT = 0; if (!this.cards.length) this.start(); audio.babble(KINDS[k].voice, .6, 3); }, '#2f8a5a', { size: 25 });
   }
   finish() {
-    const A = this.app, S = A.save, s = this.sim, stars = this.endless ? 0 : s.stars(), first = this.endless ? 0 : S.stars[this.idx] || 0; S.wallet += s.tips; const stories = [];
+    const A = this.app, S = A.save, s = this.sim, stars = this.endless ? 0 : s.stars(), first = this.endless || this.gunluk ? 0 : S.stars[this.idx] || 0; S.wallet += s.tips; const stories = [];
     for (const k in s.carried) { if (k === 'kelle') continue; const a = S.carried[k] || 0, b = a + s.carried[k]; S.carried[k] = b; S.met[k] = 1; STORY_AT.forEach((n, i) => { if (a < n && b >= n) stories.push([k, i]); }); }
-    let record = false; if (this.endless) { if (s.tips > (S.best || 0)) { S.best = s.tips; record = true; } } else { S.stars[this.idx] = max(first, stars); if (stars > 0) S.next = max(S.next, this.idx + 1); }
-    const end = this.cfg.finale && stars > 0; this.res = { t: 0, stars, stories, record, snd: 0, end, win: stars > 0 || this.endless }; A.store(); audio.heat = 0; audio.rush = 1;
+    let record = false; if (this.endless) { if (s.tips > (S.best || 0)) { S.best = s.tips; record = true; } } else { if (!this.gunluk) { S.stars[this.idx] = max(first, stars); if (stars > 0) S.next = max(S.next, this.idx + 1); } const ad = this.gunluk ? 'gun' + this.cfg.gun : this.idx, eski = S.rek[ad] || 0; record = eski > 0 && s.tips > eski; if (this.gunluk) for (const k in S.rek) if (k.startsWith('gun') && k !== ad) delete S.rek[k]; S.rek[ad] = max(eski, s.tips); }
+    const ek = isle(S, { tasinan: s.delivered, sakin: s.carried, tam: s.tam, sevgi: s.sevgi, kombo: s.bestCombo, kaos: s.chaosCount, fener: stars, bahsis: s.tips, cay: s.cayKac }).map(g => ({ g })); if (this.gunluk && stars > 0) { const o = gunBitti(S, this.cfg.gun); if (o) ek.unshift({ gun: S.gun.seri, o }); }
+    const end = this.cfg.finale && stars > 0; this.res = { t: 0, stars, stories, record, snd: 0, end, win: stars > 0 || this.endless, satir: [...ek, ...stories.map(([k]) => ({ k }))].slice(0, 3) }; A.store(); audio.heat = 0; audio.rush = 1;
   }
   result(c) {
-    const A = this.app, { W, H } = A, r = this.res, s = this.sim, q = clamp(r.t / .4); A.hits = []; c.fillStyle = `rgba(20,6,26,${.82 * q})`; c.fillRect(0, 0, W, H); const hs = min(2, r.stories.length) * 56, ph = 356 + hs, y = max(A.st + 4, (H - ph) / 2), e = outBack(q); c.save(); c.translate(0, (1 - e) * H * .5); A.plank(c, 24, y, 342, ph);
+    const A = this.app, { W, H } = A, r = this.res, s = this.sim, q = clamp(r.t / .4); A.hits = []; c.fillStyle = `rgba(20,6,26,${.82 * q})`; c.fillRect(0, 0, W, H); const hs = r.satir.length * 54, ph = 376 + hs, y = max(A.st + 4, (H - ph) / 2), e = outBack(q); c.save(); c.translate(0, (1 - e) * H * .5); A.plank(c, 24, y, 342, ph);
     if (this.endless) { text(c, r.record ? 'Yeni rekor!' : 'Vardiya bitti', 195, y + 52, 38, r.record ? '#ffe27a' : KREM); icon.lamp(c, 195, y + 110, 52, r.record, A.t); }
-    else for (let i = 0; i < 3; i++) { const at = .55 + i * .38, on = r.stars > i && r.t > at, k = on ? outBack(clamp((r.t - at) / .3)) : 1, X = 105 + i * 90, Y = y + 84 - (i === 1 ? 18 : 0); if (on && r.snd <= i) { r.snd = i + 1; audio.fx('star', i); haptics.play('star'); A.puff(X, Y, 16, { v: 170, r: 4, col: ['#ffe27a', '#ff8a5c'] }); } icon.lamp(c, X, Y, 46 * (on ? .6 + k * .4 : 1), on, A.t + i); text(c, String(s.cfg.goals[i]), X, Y + 62, 18, on ? '#ffe27a' : '#a98fa8'); }
-    const n = round(s.tips * clamp((r.t - .3) / 1)); icon.coin(c, 195 - String(s.tips).length * 11 - 20, y + 176, 16); text(c, '+' + n, 195 + 12, y + 178, 46, KREM);
-    const stat = [[s.delivered, 'taşınan'], ['x' + ondalik(1 + min(s.bestCombo, 15) * .1), 'en iyi kombo'], [s.chaosCount, 'kaos']]; stat.forEach(([a, b], i) => { text(c, String(a), 90 + i * 105, y + 222, 25, GOLD); text(c, b, 90 + i * 105, y + 245, 15, '#d9bfd0', { font: 'Alegreya', w: 500 }); });
-    r.stories.slice(0, 2).forEach(([k], i) => { const Y = y + 264 + i * 56; rr(c, 44, Y, 302, 48, 12); c.fillStyle = 'rgba(255,214,120,.16)'; c.fill(); circle(c, 72, Y + 24, 19); c.fillStyle = '#ffe0a0'; c.fill(); c.save(); c.clip(); A.head(c, k, 70, Y + 33, .62); c.restore(); text(c, KINDS[k].name, 100, Y + 17, 18, KREM, { a: 'left' }); text(c, 'Yeni hikâye', 100, Y + 36, 15, GOLD, { a: 'left', font: 'Alegreya', w: 500 }); });
-    const by = y + ph - 78, next = this.idx + 1, z = !this.endless && SHIFTS[next]?.z, can = !this.endless && r.stars > 0 && SHIFTS[next] && A.save.zones.includes(z);
+    else for (let i = 0; i < 3; i++) { const at = .55 + i * .38, on = r.stars > i && r.t > at, k = on ? outBack(clamp((r.t - at) / .3)) : 1, X = 105 + i * 90, Y = y + 84 - (i === 1 ? 18 : 0); if (on && r.snd <= i) { r.snd = i + 1; audio.fx('star', i); haptics.play('star'); A.puff(X, Y, 16, { v: 170, r: 4, col: ['#ffe27a', '#ff8a5c'] }); if (i === 2) for (const yan of [-20, 410]) A.puff(yan, H * .55, 34, { k: 'scrap', col: ['#cf2f3a', '#efa92e', '#1f8f8a', '#d98ac0', '#fbeed2'], v: 260, vx: yan < 0 ? 260 : -260, vy: -420, r: 6, l: 2.4 }); } icon.lamp(c, X, Y, 46 * (on ? .6 + k * .4 : 1), on, A.t + i); text(c, String(s.cfg.goals[i]), X, Y + 62, 18, on ? '#ffe27a' : '#a98fa8'); }
+    const n = round(s.tips * clamp((r.t - .3) / 1)); icon.coin(c, 195 - String(s.tips).length * 11 - 20, y + 176, 16); text(c, '+' + n, 195 + 12, y + 178, 46, KREM); const kalan = !this.endless && r.stars < 3 ? s.cfg.goals[r.stars] - s.tips : 0; if (r.t > 1.3) { if (r.record && r.stars) text(c, 'Yeni rekor!', 195, y + 212, 20, '#ffe27a'); else if (kalan) text(c, T('sonraki fenere {n} bahşiş kaldı').replace('{n}', kalan), 195, y + 211, 17, '#d9bfd0', { font: 'Alegreya', w: 500, max: 300 }); }
+    const stat = [[s.delivered, 'taşınan'], ['x' + ondalik(1 + min(s.bestCombo, 15) * .1), 'en iyi kombo'], [s.chaosCount, 'kaos']]; stat.forEach(([a, b], i) => { text(c, String(a), 90 + i * 105, y + 242, 25, GOLD); text(c, b, 90 + i * 105, y + 265, 15, '#d9bfd0', { font: 'Alegreya', w: 500 }); });
+    r.satir.forEach((e, i) => { const Y = y + 284 + i * 54, k = e.k; if (!k) { rr(c, 44, Y, 302, 48, 12); c.fillStyle = 'rgba(110,220,170,.16)'; c.fill(); if (e.g) { icon.tick(c, 70, Y + 24, 14); text(c, 'Görev tamam', 96, Y + 16, 17, KREM, { a: 'left' }); text(c, gorevMetni(e.g), 96, Y + 35, 15, GOLD, { a: 'left', font: 'Alegreya', w: 500, max: 170 }); } else { icon.lamp(c, 70, Y + 26, 26, true, A.t); text(c, 'Günün vardiyası', 96, Y + 16, 17, KREM, { a: 'left' }); text(c, T('{n} gün üst üste').replace('{n}', e.gun), 96, Y + 35, 15, GOLD, { a: 'left', font: 'Alegreya', w: 500 }); } if (e.o) { icon.coin(c, 288, Y + 24, 9); text(c, '+' + e.o, 301, Y + 26, 19, '#ffe27a', { a: 'left' }); } return; } rr(c, 44, Y, 302, 48, 12); c.fillStyle = 'rgba(255,214,120,.16)'; c.fill(); circle(c, 72, Y + 24, 19); c.fillStyle = '#ffe0a0'; c.fill(); c.save(); c.clip(); A.head(c, k, 70, Y + 33, .62); c.restore(); text(c, KINDS[k].name, 100, Y + 17, 18, KREM, { a: 'left' }); text(c, 'Yeni hikâye', 100, Y + 36, 15, GOLD, { a: 'left', font: 'Alegreya', w: 500 }); });
+    const by = y + ph - 78, next = this.idx + 1, z = !this.endless && !this.gunluk && SHIFTS[next]?.z, can = !this.endless && !this.gunluk && r.stars > 0 && SHIFTS[next] && A.save.zones.includes(z);
     A.btn('tekrar', 44, by, 92, 54, () => { A.click(); A.go(() => new Play(A, this.idx, this.nav)); }, (c, w, h) => { A.tag(c, w, h, r.win ? '#4b4d92' : '#2f8a5a'); text(c, 'Tekrar', w / 2, h / 2 + 2, 21, KREM); });
     A.label('bina', 144, by, can || r.end ? 84 : 202, 54, 'Bina', () => { this.leave(); A.go(() => this.nav.home()); }, '#8b3350'); if (r.end) A.label('son', 236, by, 110, 54, 'Kapıyı aç', () => { this.leave(); A.go(() => this.nav.ending()); }, '#d08a35'); else if (can) A.label('sonraki', 236, by, 110, 54, 'Devam', () => A.go(() => new Play(A, next, this.nav)), '#2f8a5a'); c.restore();
   }

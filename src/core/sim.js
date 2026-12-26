@@ -15,11 +15,12 @@ const HALL_CAP = 4;      // bir katta bekleyebilecek kisilik yer
 
 export class Shift {
   constructor(cfg, levels = {}, seed = 1) {
-    this.cfg = cfg;
+    this.cfg = cfg; const K = this.kural = { sabirK: 1, tipK: 1, hizK: 1, yukK: 1, askK: 1.5, ...cfg.kural }; // gunun kurali
+    this.cay = 0; this.cayKac = 0; this.tam = 0; this.sevgi = 0;
     this.rng = rngFrom(seed);
     const lv = k => UPGRADES[k].val[levels[k] || 0];
-    this.vmax = lv('motor'); this.acc = this.vmax * 4.2;
-    this.cap = lv('halat'); this.doorTime = lv('kapi'); this.slots = lv('kabin'); this.calm = lv('radyo');
+    this.vmax = lv('motor') * K.hizK; this.acc = this.vmax * 4.2;
+    this.cap = Math.round(lv('halat') * K.yukK); this.doorTime = lv('kapi'); this.slots = lv('kabin'); this.calm = lv('radyo');
     this.zone = ZONES[cfg.z];
     this.floors = this.zone.floors;                       // butun kat numaralari
     this.open = cfg.floors || this.floors.map((_, i) => i); // bu vardiyada acik kat sirasi
@@ -187,6 +188,7 @@ export class Shift {
     if (this.boardedNew && cab.length >= 2 && !r.bad.length) {
       const full = cab.reduce((s, p) => s + this.w(p), 0) === this.slots;
       this.combo += full ? 2 : 1; this.bestCombo = Math.max(this.bestCombo, this.combo);
+      if (full) this.tam++; this.demle(full ? .16 : .06);
       this.emit('harmony', { full, love: r.good.length, combo: this.combo });
     }
     this.boardedNew = false;
@@ -230,7 +232,7 @@ export class Shift {
     for (const p of this.ps) {
       if (p.where !== 'hall' && p.where !== 'cabin') continue;
       if (this.dragging === p) continue;
-      let rate = this.calm / KINDS[p.k].sabir;
+      let rate = this.calm * this.kural.sabirK / KINDS[p.k].sabir;
       if (this.cfg.tut) rate *= .45;
       if (this.cfg.finale) rate *= .3;
       if (p.where === 'cabin') rate *= .5;
@@ -248,6 +250,13 @@ export class Shift {
     }
   }
   breakCombo() { if (this.combo > 0) this.emit('combolost', { was: this.combo }); this.combo = 0; }
+  // ---- cay ocagi: tasidikca demlenir, dagitinca herkes yatisir ----
+  demle(q) { if (!this.cfg.cay || this.cay >= 1) return; this.cay = Math.min(1, this.cay + q); if (this.cay > .995) { this.cay = 1; this.emit('demlendi'); } }
+  cayDagit() {
+    if (this.over || this.cay < 1) return false;
+    const ic = this.ps.filter(p => p.where === 'hall' || p.where === 'cabin'); if (!ic.length) return false;
+    this.cay = 0; this.cayKac++; for (const p of ic) { p.patience = Math.min(1, p.patience + .5); p.fed = false; } this.emit('cay', { ps: ic }); return true;
+  }
   hasDede() { return this.ps.some(p => p.where === 'cabin' && p.k === 'rifat'); }
   nextStop() {
     if (this.target == null) return null;
@@ -325,8 +334,9 @@ export class Shift {
   }
   deliver(p, loved, order) {
     const K = KINDS[p.k];
-    let tip = K.tip * (.5 + .7 * p.patience) * this.mult();
-    if (loved) tip *= 1.5;
+    let tip = K.tip * (.5 + .7 * p.patience) * this.mult() * this.kural.tipK;
+    if (loved) { tip *= this.kural.askK; this.sevgi++; }
+    this.demle(.11);
     if (p.k === 'cino' && p.patience > .5) tip *= 1.4;
     tip = Math.max(1, Math.round(tip));
     this.tips += tip; this.delivered++; this.carried[p.k] = (this.carried[p.k] || 0) + 1;

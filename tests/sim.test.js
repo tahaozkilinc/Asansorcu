@@ -6,6 +6,8 @@ import { EN } from '../src/core/en.js';
 import { UPGRADES, DECOR, SHIFTS, ZONES, KINDS, RESIDENTS, HOMES, STORY_AT } from '../src/core/data.js';
 import { STORIES, RULES, ENDING } from '../src/core/stories.js';
 import { play } from './bot.js';
+import { fresh } from '../src/core/save.js';
+import { GOREVLER, KURALLAR, doldur, isle, odulAl, bitti, gunluk, gunBitti, gunOdulu } from '../src/core/gorev.js';
 
 const lab = (o = {}, lv = {}) => new Shift({ z: 0, time: 90, every: 999, max: 0, goals: [1, 2, 3], script: [], mix: [], yeni: [], ...o }, lv, 7);
 const put = (s, k, slot, to = 4) => { const p = s.spawn(k, s.floor, to); assert.ok(s.place(p, slot), k + ' binemedi'); return p; };
@@ -77,6 +79,21 @@ test('kaosta parmakta tutulan yolcu da karisir, slotlar cakismaz', () => {
 test('kusen yolcu nineyle yatisirsa bahsisini verir', () => {
   const s = lab(); const p = put(s, 'cino', 0, 4); p.patience = .001; run(s, 1); assert.ok(p.fed); put(s, 'saziment', 1, 5); run(s, 10); assert.ok(!p.fed); s.tapFloor(4); assert.ok(run(s, 9, 'deliver').some(e => e.type === 'deliver' && e.p === p));
 });
+test('cay tasidikca demlenir, herkesi yatistirir, bosken dagitilmaz', () => {
+  const s = lab({ cay: true }); const p = put(s, 'cino', 0, 4); p.patience = .2; assert.equal(s.cayDagit(), false); for (let i = 0; i < 10; i++) s.demle(.11); assert.equal(s.cay, 1);
+  assert.equal(s.drain().filter(e => e.type === 'demlendi').length, 1); assert.ok(s.cayDagit()); assert.ok(p.patience > .69); assert.equal(s.cay, 0); assert.equal(s.cayDagit(), false);
+  const k = lab(); k.demle(1); assert.equal(k.cay, 0, 'ilk vardiyalarda cay yok');
+});
+test('gorev defteri hep uc farkli gorev tutar, odulu bir kez verir', () => {
+  const S = fresh(); S.next = 9; S.zones = [0, 1]; S.met = { cino: 1, rifat: 1 }; let kasa = 0; const r = { tasinan: 20, sakin: { cino: 5, rifat: 5 }, tam: 3, sevgi: 3, kombo: 9, kaos: 0, fener: 3, bahsis: 400, cay: 2 };
+  for (let n = 0; n < 60; n++) { doldur(S); assert.equal(S.gorev.length, 3); assert.equal(new Set(S.gorev.map(g => g.t)).size, 3); for (const g of S.gorev) assert.ok(g.n > 0 && g.v <= g.n); isle(S, r); const i = S.gorev.findIndex(bitti); if (i < 0) continue; assert.equal(isle(S, r).includes(S.gorev[i]), false); const o = odulAl(S, i); assert.ok(o > 0); kasa += o; assert.equal(S.wallet, kasa); }
+  assert.ok(S.gorevNo > 20); const g = S.gorev.findIndex(g => !bitti(g)); if (g >= 0) assert.equal(odulAl(S, g), 0);
+});
+test('gunun vardiyasi: her gun oynanabilir, seri gun atlayinca sifirlanir', () => {
+  const lv = { motor: 1, halat: 1, kapi: 1, kabin: 0, radyo: 1 };
+  for (const next of [3, 9, 17, 28]) for (let g = 20800; g < 20815; g++) { const S = { next }, c = gunluk(S, g); assert.deepEqual(c, gunluk(S, g)); assert.ok(!c.finale && !c.tut && c.goals[0] < c.goals[1] && c.goals[1] < c.goals[2]); const t = [1, 2, 3].reduce((a, i) => a + play(c, lv, i * 17, .3).tips, 0) / 3; assert.ok(t >= c.goals[0], `${next}/${g} ${c.kural.id}: ${t} < ${c.goals[0]}`); }
+  const S = fresh(); assert.equal(gunBitti(S, 100), gunOdulu(1)); assert.equal(gunBitti(S, 100), 0); assert.equal(gunBitti(S, 101), gunOdulu(2)); assert.equal(S.gun.seri, 2); gunBitti(S, 105); assert.equal(S.gun.seri, 1); assert.equal(gunBitti(S, 90), 0, 'saati geri almak odul vermez');
+});
 test('her vardiya acemi botla bile bir fener verir, usta ustun gelir', () => {
   const lv = { motor: 1, halat: 1, kapi: 1, kabin: 0, radyo: 1 }; const avg = (c, sk) => [1, 2, 3, 4, 5].reduce((a, i) => a + play(c, lv, i * 31, sk).tips, 0) / 5; let up = 0;
   SHIFTS.forEach((c, i) => { const lo = avg(c, .2), hi = avg(c, .95); assert.ok(lo >= c.goals[0], `${i}: ${lo} < ${c.goals[0]}`); if (hi > lo) up++; }); assert.ok(up > SHIFTS.length * .7);
@@ -85,6 +102,7 @@ test('butun metinlerin Ingilizcesi var', () => {
   const need = new Set(); for (const o of [KINDS, ZONES, UPGRADES]) for (const k in o) { need.add(o[k].name); if (o[k].desc) need.add(o[k].desc); }
   for (const c in DECOR) { need.add(DECOR[c].name); DECOR[c].items.forEach(i => need.add(i.name)); }
   for (const k in STORIES) { need.add(RULES[k]); STORIES[k].forEach(s => need.add(s)); } ENDING.forEach(e => need.add(e.t));
-  for (const f of ['play', 'menus']) for (const m of fs.readFileSync(new URL(`../src/scenes/${f}.js`, import.meta.url), 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*[çğıöşüÇĞİÖŞÜ](?:[^'\\\n]|\\.)*)'/g)) need.add(m[1].replace(/\\'/g, "'"));
+  for (const f of ['play', 'menus', 'defter']) for (const m of fs.readFileSync(new URL(`../src/scenes/${f}.js`, import.meta.url), 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*[çğıöşüÇĞİÖŞÜ](?:[^'\\\n]|\\.)*)'/g)) need.add(m[1].replace(/\\'/g, "'"));
+  for (const t in GOREVLER) { need.add(GOREVLER[t].s); if (GOREVLER[t].bir) need.add(GOREVLER[t].bir); } for (const k of KURALLAR) { need.add(k.name); need.add(k.desc); }
   need.delete('Asansörcü'); for (const s of need) assert.ok(EN[s], 'cevirisi yok: ' + s);
 });

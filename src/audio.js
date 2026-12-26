@@ -101,6 +101,8 @@ class Audio {
       case 'tick': this.hiss(t, .02, .45, 1300, 6); break;
       case 'coin': { const m = deg(7 + min(a, 14)); this.pluck(this.telHi, m, t, .5, S, .2, .4); this.tone('sine', hz(m + 12), hz(m + 12), t + .03, .3, .12, S, .5); this.tone('sine', hz(m + 19), hz(m + 19), t + .09, .35, .08, S, .5); break; }
       case 'harmony': { const k = min(a, 12); [0, 2, 4, 7].forEach((d, i) => this.pluck(this.telHi, deg(d + (k >> 1)), t + i * .055, .55, S, -.3 + i * .2, .8)); this.dum(t, .6, S); break; }
+      case 'cay': for (let i = 0; i < 5; i++) for (const [m, v] of [[1, .2], [2.4, .09]]) this.tone('sine', hz(91 + (i % 2) * 3) * m, hz(91 + (i % 2) * 3) * m, t + i * .09, .28 / m, v, S, .5); [0, 2, 4, 7].forEach((d, i) => this.pluck(this.tel, deg(d + 7), t + .42 + i * .07, .45, S, 0, .8)); break;
+      case 'demlendi': [4, 7].forEach((d, i) => this.tone('sine', hz(deg(d + 7)), hz(deg(d + 7)), t + i * .1, .5, .2, S, .7)); this.hiss(t, .5, .07, 5200, 1, 'highpass'); break;
       case 'love': [4, 6, 9].forEach((d, i) => this.tone('triangle', hz(deg(d)), hz(deg(d)), t + i * .09, .5, .16, S, .8)); break;
       case 'chaos': this.hiss(t, .7, .8, 3400, .4, 'bandpass', S, 300); this.tone('sawtooth', 700, 70, t, .55, .35); for (let i = 0; i < 9; i++) { this.hiss(t + .08 + i * .11 + random() * .05, .06, .45, 400 + random() * 2400, 3); this.pluck(this.tel, 40 + random() * 34, t + i * .09, .45, S, random() * 2 - 1, .5); } for (let i = 0; i < 3; i++) this.tone('sine', 160 + i * 60, 420 + i * 80, t + .2 + i * .28, .2, .3); break;
       case 'balik': this.babble2(t, [620, 980, 700, 1200], .1, 'sawtooth'); break;

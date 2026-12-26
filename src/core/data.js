@@ -122,7 +122,8 @@ export const SHIFTS = [
       S(0, 'pakize', 2, 5), S(0, 'bahtiyar', 2, 5), S(0, 'nizam', 2, 5), S(0, 'nermin', 3, 5), S(0, 'burhan', 3, 5),
       S(0, 'ozan', 4, 5), S(0, 'defne', 4, 5), S(0, 'yagmur', 4, 5), S(26, 'piyano', 0, 5)] },
 ];
-export const ENDLESS = { z: 0, endless: true, time: 45, every: 5, max: 7, mirror: true, goals: [300, 700, 1300], yeni: [], script: [], mix: [] };
+SHIFTS.forEach((s, i) => { s.cay = i >= 2; }); // cay ocagi ucuncu vardiyada acilir
+export const ENDLESS = { cay: true, z: 0, endless: true, time: 45, every: 5, max: 7, mirror: true, goals: [300, 700, 1300], yeni: [], script: [], mix: [] };
 
 export const UPGRADES = {
   motor: { name: 'Motor',       desc: 'Kabin hızlanır',         costs: [80, 240, 560, 1100, 1900],  val: [1.55, 1.9, 2.3, 2.7, 3.15, 3.6] },

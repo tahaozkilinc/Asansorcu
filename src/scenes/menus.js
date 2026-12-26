@@ -11,6 +11,8 @@ import { ruleCard } from '../gfx/card.js';
 import { audio } from '../audio.js';
 import { haptics } from '../haptics.js';
 import { Play } from './play.js';
+import { defterCiz, defterNokta } from './defter.js';
+import { doldur } from '../core/gorev.js';
 import { T, getLang, vardiyaAdi } from '../core/dil.js';
 const { sin, cos, abs, min, max, round, floor, PI } = Math;
 const pose = (t, o = {}) => ({ t, mood: .6, fear: 0, blink: (t * .31 % 1) > .96 ? 1 : 0, gx: 0, gy: 0, patience: 1, talk: 0, ...o });
@@ -34,10 +36,11 @@ function walletW(A, c) { c.font = '24px Rakkas'; return c.measureText(String(rou
 const ROW = 84;
 export class Home extends Scroller {
   constructor(app, n) { super(); this.app = app; this.nav = n; }
-  enter() { audio.play('ev'); audio.heat = .1; audio.rush = 1; audio.speed(0); audio.muffle(0); const Sv = this.app.save; if (Sv.next >= 6 && !Sv.hint.yorum && Sv.stars.filter(x => x > 2).length > 3) { Sv.hint.yorum = 1; this.app.store(); globalThis.webkit?.messageHandlers?.review?.postMessage(1); } this.layout(); const y = this.rowY(min(this.app.save.next, SHIFTS.length - 1)); this.s = clamp(y - this.app.H * .5 + 60, 0, this.maxS); this.carY = null; this.pop = 0; }
+  enter() { audio.play('ev'); audio.heat = .1; audio.rush = 1; audio.speed(0); audio.muffle(0); const Sv = this.app.save; doldur(Sv); if (Sv.next >= 6 && !Sv.hint.yorum && Sv.stars.filter(x => x > 2).length > 3) { Sv.hint.yorum = 1; this.app.store(); globalThis.webkit?.messageHandlers?.review?.postMessage(1); } this.layout(); const y = this.rowY(min(this.app.save.next, SHIFTS.length - 1)); this.s = clamp(y - this.app.H * .5 + 60, 0, this.maxS); this.carY = null; this.pop = 0; }
   layout() { // asagidan yukari satirlar
     this.rows = []; let y = 210; let z = -1; SHIFTS.forEach((sh, i) => { if (sh.z !== z) { z = sh.z; y += z ? 26 : 34; this.rows.push({ gate: z, y }); y += z ? 112 : 34; } this.rows.push({ i, y }); y += ROW; }); this.top = y + 260; this.maxS = max(0, this.top - this.app.H);
   }
+  down(x, y) { if (!this.settings && !this.defter) super.down(x, y); }
   rowY(i) { return this.rows.find(r => r.i === i).y; }
   update(dt) { this.glide(dt); this.pop = max(0, this.pop - dt); }
   open(i) { const S = this.app.save; return S.zones.includes(SHIFTS[i].z) && i <= S.next; }
@@ -71,6 +74,7 @@ export class Home extends Scroller {
     // ust ve alt cubuk
     const tg = c.createLinearGradient(0, 0, 0, A.st + 64); tg.addColorStop(0, 'rgba(26,8,32,.95)'); tg.addColorStop(.6, 'rgba(26,8,32,.8)'); tg.addColorStop(1, 'rgba(26,8,32,0)'); c.fillStyle = tg; c.fillRect(0, 0, W, A.st + 64);
     A.wallet(c, 12, A.st + 2); A.btn('ayar', W - 54, A.st - 2, 46, 44, () => { A.click(); this.settings = true; }, (c, w, h) => { circle(c, w / 2, h / 2, 19); c.fillStyle = 'rgba(28,10,34,.85)'; c.fill(); c.strokeStyle = GOLD2; c.lineWidth = 2; c.stroke(); icon.gear(c, w / 2, h / 2, 12); });
+    if (S.next > 0) A.btn('defter', W - 104, A.st - 2, 46, 44, () => { A.click(); audio.fx('page'); this.defter = true; }, (c, w, h) => { const nok = defterNokta(S), k = nok ? 1 + sin(t * 5) * .04 : 1; c.translate(w / 2, h / 2); c.scale(k, k); if (nok) glow(c, 0, 0, 34, '255,205,105', .8); circle(c, 0, 0, 19); c.fillStyle = 'rgba(28,10,34,.85)'; c.fill(); c.strokeStyle = GOLD2; c.lineWidth = 2; c.stroke(); icon.defter(c, 0, 0, 11); if (nok) { circle(c, 14, -13, 8); c.fillStyle = '#ffcf4d'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); text(c, String(nok), 14, -12, 13, INK); } });
     const by = H - A.sb - 74, gr = c.createLinearGradient(0, by - 40, 0, H); gr.addColorStop(0, 'rgba(26,8,32,0)'); gr.addColorStop(.45, 'rgba(26,8,32,.92)'); c.fillStyle = gr; c.fillRect(0, by - 40, W, H);
     const canUp = UP_ORDER.some(k => { const l = S.up[k] || 0; return l < UPGRADES[k].costs.length && S.wallet >= UPGRADES[k].costs[l]; }), news = RESIDENTS.some(k => unread(S, k));
     const small = (id, x, s, fn, col, dot) => A.btn(id, x, by, 98, 62, () => { A.click(); A.go(fn); }, (c, w, h) => { A.tag(c, w, h, col); text(c, s, w / 2, h / 2 + 2, 22, KREM, { max: w - 16 }); if (dot) { circle(c, w - 7, 5, 8 + sin(t * 5) * .8); c.fillStyle = '#ffcf4d'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke(); } });
@@ -80,6 +84,7 @@ export class Home extends Scroller {
   }
   bigBtn(c, by, s, fn, sub) { const A = this.app, k = 1 + sin(A.t * 3.4) * .012; A.btn('basla', 118, by - 12, 154, 78, () => { A.click(); fn(); }, (c, w, h) => { c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-w / 2, -h / 2); A.tag(c, w, h, '#d9432f', { r: 20 }); text(c, s, w / 2, 32, s.length > 6 ? 29 : 36, '#fff0c0', { st: INK, lw: 5 }); text(c, sub, w / 2, 58, 16, '#ffd9b0', { font: 'Alegreya', w: 800 }); }); }
   over(c) {
+    if (this.defter) return defterCiz(c, this);
     if (!this.settings) return; const A = this.app, S = A.save, { W, H } = A; A.hits = []; c.fillStyle = 'rgba(20,6,26,.8)'; c.fillRect(0, 0, W, H); if (this.kunye) return this.credits(c); const y = H / 2 - 252; A.plank(c, 34, y, 322, 504); text(c, 'Ayarlar', 195, y + 46, 38, GOLD);
     [['ses', 'Ses'], ['muzik', 'Müzik'], ['titresim', 'Titreşim'], ['sarsinti', 'Ekran sarsıntısı']].forEach(([k, s], i) => A.btn('s' + k, 58, y + 78 + i * 52, 274, 46, () => { S.set[k] = S.set[k] ? 0 : 1; A.applySet(); A.store(); A.click(); }, (c, w, h) => { text(c, s, 4, h / 2 + 2, 24, KREM, { a: 'left', max: 200 }); const on = S.set[k]; rr(c, w - 62, h / 2 - 15, 58, 30, 15); c.fillStyle = on ? '#4f9d4a' : '#5a4468'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke(); circle(c, on ? w - 19 : w - 47, h / 2, 11); c.fillStyle = '#ffe3a0'; c.fill(); c.stroke(); }));
     A.btn('dil', 58, y + 286, 274, 46, () => { S.set.dil = getLang() === 'tr' ? 'en' : 'tr'; A.applySet(); A.store(); A.click(); }, (c, w, h) => { text(c, 'Dil', 4, h / 2 + 2, 24, KREM, { a: 'left' }); c.translate(w - 116, 3); A.tag(c, 112, 38, '#1f6f70', { dots: false }); text(c, 'Türkçe', 56, 21, 20, KREM); });

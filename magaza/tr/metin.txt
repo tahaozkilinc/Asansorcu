@@ -24,6 +24,8 @@ Doğru dizilim kombo ve bahşiş getirir. Yanlış dizilim duman, balık ve kır
 
 BİNADA NELER VAR
 - 1-2 dakikalık 28 vardiya ve bitmeyen vardiya
+- Her gün değişen kuralıyla günün vardiyası ve ödüllü görevler
+- İşler karışınca herkese çay dağıt, ortalık yatışsın
 - Huyu, sesi ve yürüyüşü ayrı 15 sakin
 - Taşıdıkça açılan 60 hikâye bölümü
 - 5. katta emekliler, 20. katta hayaletler, 50. katta bir sır

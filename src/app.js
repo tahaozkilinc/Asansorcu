@@ -47,7 +47,7 @@ export class App {
     this.scene.update?.(this.pending ? 0 : dt); this.tickParts(dt);
     const c = this.c; c.setTransform(this.dk, 0, 0, this.dk, 0, 0); this.hits = [];
     if (this.shake > 0 && this.save.set.sarsinti) c.translate((random() - .5) * this.shake * 16, (random() - .5) * this.shake * 16);
-    this.scene.draw(c); this.drawParts(c); this.scene.over?.(c); c.setTransform(this.dk, 0, 0, this.dk, 0, 0); if (this.curtain > 0) this.drawCurtain(c, ease(this.curtain));
+    const ust = this.scene.res || this.scene.defter; this.scene.draw(c); if (!ust) this.drawParts(c); this.scene.over?.(c); if (ust) this.drawParts(c); c.setTransform(this.dk, 0, 0, this.dk, 0, 0); if (this.curtain > 0) this.drawCurtain(c, ease(this.curtain));
   }
   drawCurtain(c, q) {
     const w = this.W / 2 * q + 2; for (const s of [0, 1]) { c.save(); if (s) { c.translate(this.W, 0); c.scale(-1, 1); } c.beginPath(); c.moveTo(-2, -2); c.lineTo(w, -2); c.quadraticCurveTo(w - 30 * (1 - q), this.H * .6, w, this.H + 2); c.lineTo(-2, this.H + 2); c.fillStyle = '#8f1d38'; c.fill(); c.clip(); for (let i = 0; i < 7; i++) { const x = w * i / 7; const g = c.createLinearGradient(x, 0, x + w / 7, 0); g.addColorStop(0, 'rgba(30,0,25,.5)'); g.addColorStop(.5, 'rgba(255,120,90,.16)'); g.addColorStop(1, 'rgba(30,0,25,.5)'); c.fillStyle = g; c.fillRect(x, 0, w / 7 + 1, this.H); } c.fillStyle = GOLD; for (let y = 12; y < this.H; y += 17) { circle(c, w - 9, y, 2.6); c.fill(); } c.restore(); }
