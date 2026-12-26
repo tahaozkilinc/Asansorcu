@@ -53,6 +53,30 @@ test('burhan basini unutur, bas sonra kendi katina gider', () => {
 test('nine komsusunun sabrini geri getirir', () => {
   const s = lab(); const p = put(s, 'cino', 0); put(s, 'saziment', 1); p.patience = .4; run(s, 3); assert.ok(p.patience > .4);
 });
+test('bulundugun katin dugmesi kapiyi acik tutar, kapaniyorsa geri acar', () => {
+  const s = lab(); put(s, 'cino', 0, 4); s.tapFloor(4); s.step(.05); assert.equal(s.state, 'closing'); assert.equal(s.tapFloor(1), true); assert.equal(s.target, null);
+  const ev = run(s, 3); assert.equal(s.state, 'open'); assert.ok(!ev.some(e => e.type === 'arrive' || e.type === 'go'));
+  s.state = 'opening'; s.door = .4; assert.equal(s.tapFloor(1), false); assert.equal(s.state, 'opening'); run(s, 2); assert.equal(s.state, 'open');
+});
+test('ara durakta yuk fazlaysa bekler, hafifleyince kendi devam eder', () => {
+  const s = lab(); put(s, 'rifat', 0, 4); put(s, 'ozan', 1, 2); const b = put(s, 'bahtiyar', 2, 4); s.cap = 210; assert.equal(s.tapFloor(4), true);
+  const ev = run(s, 8); assert.equal(s.floor, 2); assert.equal(s.state, 'open'); assert.equal(ev.filter(e => e.type === 'overweight').length, 1); assert.equal(s.target, 4);
+  assert.ok(s.unboard(b)); assert.ok(run(s, 14, 'deliver').some(e => e.type === 'deliver' && e.p.k === 'rifat'));
+});
+test('dede varken yolda yon degisirse gecilen katta da durur', () => {
+  const s = lab(); put(s, 'rifat', 0, 4); s.tapFloor(4); while (s.pos < 1.4) s.step(1 / 60); s.tapFloor(0); assert.deepEqual(run(s, 12).filter(e => e.type === 'arrive').map(e => e.floor), [1, 0]);
+});
+test('ayni yolcuyu indirip bindirmek kombo kazandirmaz', () => {
+  const s = lab(); const p = put(s, 'cino', 0, 5); put(s, 'defne', 2, 5); s.tapFloor(2); assert.equal(s.combo, 1); run(s, 4); assert.equal(s.state, 'open');
+  assert.ok(s.unboard(p)); assert.ok(s.place(p, 0)); s.tapFloor(3); assert.equal(s.combo, 1);
+});
+test('kaosta parmakta tutulan yolcu da karisir, slotlar cakismaz', () => {
+  let degisti = 0; for (let n = 0; n < 12; n++) { const s = lab(); s.rng = new Shift(s.cfg, {}, n + 1).rng; const a = put(s, 'muzeyyen', 0), b = put(s, 'sabri', 1), c = put(s, 'cino', 3); s.dragging = a; const eski = [a.slot, b.slot, c.slot].join(); s.chaos(s.relations().bad[0]); if ([a.slot, b.slot, c.slot].join() !== eski) degisti++; assert.equal(new Set([a.slot, b.slot, c.slot]).size, 3); }
+  assert.ok(degisti > 6);
+});
+test('kusen yolcu nineyle yatisirsa bahsisini verir', () => {
+  const s = lab(); const p = put(s, 'cino', 0, 4); p.patience = .001; run(s, 1); assert.ok(p.fed); put(s, 'saziment', 1, 5); run(s, 10); assert.ok(!p.fed); s.tapFloor(4); assert.ok(run(s, 9, 'deliver').some(e => e.type === 'deliver' && e.p === p));
+});
 test('her vardiya acemi botla bile bir fener verir, usta ustun gelir', () => {
   const lv = { motor: 1, halat: 1, kapi: 1, kabin: 0, radyo: 1 }; const avg = (c, sk) => [1, 2, 3, 4, 5].reduce((a, i) => a + play(c, lv, i * 31, sk).tips, 0) / 5; let up = 0;
   SHIFTS.forEach((c, i) => { const lo = avg(c, .2), hi = avg(c, .95); assert.ok(lo >= c.goals[0], `${i}: ${lo} < ${c.goals[0]}`); if (hi > lo) up++; }); assert.ok(up > SHIFTS.length * .7);

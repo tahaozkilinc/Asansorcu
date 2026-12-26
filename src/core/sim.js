@@ -9,6 +9,7 @@ const feud = (a, b) => FEUDS.find(f => (f[0] === a && f[1] === b) || (f[1] === a
 export const isLove = (a, b) => LOVES.some(f => (f[0] === a && f[1] === b) || (f[1] === a && f[0] === b));
 export const scares = (a, b) => (a === 'nermin' && !FEARLESS.has(b)) || (b === 'nermin' && !FEARLESS.has(a));
 
+const gerginlik = b => b.a.id + ':' + (b.b ? b.b.id : 'ayna');
 const TENSION = 1.5;     // celiskili cift kac saniye yolculukta dayanir
 const HALL_CAP = 4;      // bir katta bekleyebilecek kisilik yer
 
@@ -24,7 +25,7 @@ export class Shift {
     this.open = cfg.floors || this.floors.map((_, i) => i); // bu vardiyada acik kat sirasi
     this.time = cfg.time; this.clock = 0;
     this.pos = cfg.z === 0 ? 1 : 0; this.vel = 0;
-    this.floor = this.pos; this.target = null; this.lastStop = this.pos;
+    this.floor = this.pos; this.target = null; this.lastStop = this.pos; this.ayrildi = false;
     this.state = 'open'; this.door = 1; this.stun = 0; this.hold = 0; this.grace = 0;
     this.ps = []; this.nextId = 1; this.events = [];
     this.tips = 0; this.combo = 0; this.bestCombo = 0; this.delivered = 0; this.lost = 0; this.chaosCount = 0;
@@ -125,15 +126,20 @@ export class Shift {
     const fresh = p.where === 'hall';
     for (const [o, s] of L) o.slot = s;
     p.where = 'cabin';
-    if (fresh) { p.boardT = this.clock; this.boardedNew = true; }
+    if (fresh) { p.boardT = this.clock; if (!p.sayildi) this.boardedNew = p.sayildi = true; } // indir bindir komboyu sisirmesin
+    this.yenidenDizildi();
     this.emit('board', { p, fresh, over: this.overweight() });
     return true;
   }
   unboard(p) {
     if (p.where !== 'cabin' || this.state !== 'open') return false;
     p.where = 'hall'; p.floor = this.floor; p.slot = -1;
-    this.emit('unboard', { p });
+    this.yenidenDizildi(); this.emit('unboard', { p });
     return true;
+  }
+  yenidenDizildi() { // ayrilan ciftin gerginligi unutulur; ara durakta kalkis biraz bekler
+    const live = new Set(this.relations().bad.map(gerginlik)); for (const k of [...this.tension.keys()]) if (!live.has(k)) this.tension.delete(k);
+    if (this.state === 'open' && this.target != null) this.hold = Math.max(this.hold, .6);
   }
 
   // Bir dizilimdeki sorunlar ve sevgiler. map verilmezse gercek kabin.
@@ -163,7 +169,11 @@ export class Shift {
   // ---- komutlar ----
   tapFloor(i) {
     if (this.over || this.stun > 0 || !this.open.includes(i)) return false;
-    if (this.state === 'open' && i === this.floor) { this.emit('same'); return false; }
+    if (i === this.floor && this.state !== 'moving') { // bu kattayiz: kapi acik kalir, kapaniyorsa geri acilir
+      this.target = null; this.hold = 0;
+      if (this.state !== 'closing') { this.emit('same'); return false; }
+      this.state = 'opening'; this.emit('reopen'); return true;
+    }
     if (this.overweight()) { this.emit('overweight'); return false; }
     this.target = i; this.emit('press', { floor: i });
     if (this.state === 'open' || this.state === 'opening') { this.hold = 0; this.depart(); }
@@ -228,6 +238,7 @@ export class Shift {
       if (calmed.has(p)) rate = -.02;
       const before = p.patience;
       p.patience = Math.min(1, p.patience - rate * dt);
+      if (p.fed && p.patience > .15) p.fed = false; // nine yatistirdi, kusluk bitti
       if (before > .3 && p.patience <= .3) this.emit('impatient', { p });
       if (p.patience <= 0) {
         p.patience = 0;
@@ -241,11 +252,9 @@ export class Shift {
   nextStop() {
     if (this.target == null) return null;
     if (!this.hasDede()) return this.target;
-    const d = Math.sign(this.target - this.lastStop);
-    if (!d) return this.target;
-    let f = this.lastStop + d;
-    while (f !== this.target && (!this.open.includes(f) || (this.pos - f) * d > .02)) f += d;
-    return f;
+    const d = Math.sign(this.target - this.pos); // yolda yon degisirse gecilen kat da duraktir
+    const ara = this.open.filter(f => (f - this.pos) * d >= -.01 && (this.target - f) * d >= 0 && (this.ayrildi || f !== this.lastStop));
+    return ara.length ? ara.reduce((a, f) => (f - a) * d < 0 ? f : a) : this.target;
   }
   move(dt) {
     if (this.state === 'opening') {
@@ -259,12 +268,16 @@ export class Shift {
       return;
     }
     if (this.state === 'open') {
-      if (this.hold > 0 && !this.dragging) { this.hold -= dt; if (this.hold <= 0 && this.target != null && this.target !== this.floor) this.depart(); }
+      if (this.target != null && !this.dragging) { // ara durak: sure dolunca, yuk fazlaysa hafifleyince yola devam
+        const once = this.hold; this.hold = Math.max(0, once - dt);
+        if (this.hold <= 0 && (once > 0 || !this.overweight())) this.depart();
+      }
       return;
     }
     // hareket
     this.tense(dt);
     if (this.stun > 0) return;
+    if (Math.abs(this.pos - this.lastStop) > .02) this.ayrildi = true;
     const stop = this.nextStop(), d = stop - this.pos, dir = Math.sign(d);
     const want = dir * Math.min(this.vmax, Math.sqrt(2 * this.acc * Math.abs(d)) + .05);
     const dv = want - this.vel, lim = this.acc * dt * 1.6;
@@ -278,7 +291,7 @@ export class Shift {
   tense(dt) {
     const bad = this.relations().bad, live = new Set();
     for (const b of bad) {
-      const key = b.a.id + ':' + (b.b ? b.b.id : 'ayna'); live.add(key);
+      const key = gerginlik(b); live.add(key);
       if (this.grace > 0) continue;
       const t = (this.tension.get(key) || 0) + dt; this.tension.set(key, t);
       if (t >= TENSION) { this.chaos(b); return; }
@@ -292,17 +305,14 @@ export class Shift {
     const cab = this.inCabin();
     for (const p of cab) p.patience = Math.max(.04, p.patience - .28);
     // herkes karman corman: rastgele sira, rastgele bosluk
-    const order = cab.filter(p => p !== this.dragging);
-    const fixed = order.length === cab.length;
-    if (fixed) {
-      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-      let free = this.slots - order.reduce((s, p) => s + this.w(p), 0), s = 0;
-      for (const p of order) { const gap = free > 0 && this.rng() < .4 ? 1 : 0; free -= gap; s += gap; p.slot = s; s += this.w(p); }
-    }
+    const order = cab.slice();
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    let free = this.slots - order.reduce((s, p) => s + this.w(p), 0), s = 0;
+    for (const p of order) { const gap = free > 0 && this.rng() < .4 ? 1 : 0; free -= gap; s += gap; p.slot = s; s += this.w(p); }
     this.emit('chaos', { why: b.why, a: b.a, b: b.b });
   }
   arrive(f) {
-    this.vel = 0; this.floor = f; this.lastStop = f; this.state = 'opening';
+    this.vel = 0; this.floor = f; this.lastStop = f; this.ayrildi = false; this.state = 'opening';
     const dede = this.target != null && f !== this.target;
     if (dede) this.hold = 1.0 + this.doorTime; else { this.target = null; this.hold = 0; }
     this.emit('arrive', { floor: f, dede });

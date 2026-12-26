@@ -2,9 +2,9 @@
 import { Shift } from '../core/sim.js';
 import { SHIFTS, KINDS, ZONES, STORY_AT, ENDLESS } from '../core/data.js';
 import { INK, TAU, clamp, lerp, circle, rr, text, outBack, ease } from '../gfx/kit.js';
-import { PUPPETS, drawPuppet } from '../gfx/puppets.js';
+import { PUPPETS, EN, drawPuppet } from '../gfx/puppets.js';
 import { glow, beam, motes, vignette, ShadowLayer } from '../gfx/light.js';
-const golge = new ShadowLayer();
+const golgeK = new ShadowLayer(), golgeS = new ShadowLayer(); // kabin ve salon ayri boyda
 import { TINTS, GOLD, GOLD2, KREM, floorLabel } from '../gfx/stage.js';
 import { icon, plate } from '../gfx/icons.js';
 import { ruleCard } from '../gfx/card.js';
@@ -31,15 +31,18 @@ export class Play {
   background() { if (this.phase === 'play' && !this.sim.over && !this.res) { this.paused = true; this.drop(true); audio.speed(0); } }
   layout() {
     const { W, H, st, sb } = this.app; this.cabX = 34; this.cabW = W - 68; this.cabY = st + 80; this.panH = 104 + sb; this.panY = H - this.panH;
-    const R = this.panY - this.cabY - 14; this.cabH = R * .53; this.hallY = this.cabY + this.cabH + 14; this.hallH = this.panY - this.hallY;
+    const R = this.panY - this.cabY - 14; this.cabH = R * .53; this.hallY = this.cabY + this.cabH + 14; this.hallH = this.panY - this.hallY; this.isinan = null;
     if (this.sim) { this.slotW = this.cabW / this.sim.slots; this.sc = min(1, (this.cabH - 48) / 196, this.slotW / 74); this.hsc = min(1, (this.hallH - 34) / 190); }
   }
   // ---- oyuncular ----
   actor(p) { return this.actors.get(p.id); }
   base(a) { // hedef ekran yeri
     const s = this.sim, p = a.p;
-    if (a.mode === 'cabin') return [this.cabX + ((a.pslot ?? p.slot) + s.w(p) / 2) * this.slotW, this.cabY + this.cabH - 31, this.sc];
+    if (a.mode === 'cabin') return [this.icerde(a, this.cabX + ((a.pslot ?? p.slot) + s.w(p) / 2) * this.slotW), this.cabY + this.cabH - 31, this.sc];
     return [a.hx ?? 195, this.hallY + this.hallH - 27 + (s.pos - p.floor) * this.hallH, this.hsc];
+  }
+  icerde(a, x) { // kenardaki yolcu burnuyla, kutusuyla kabinin icinde kalsin
+    const [arka, on] = EN[a.k] || [40, 40], q = (a.flip + 1) / 2, sol = lerp(on, arka, q) * this.sc, sag = lerp(arka, on, q) * this.sc, lo = this.cabX + 9 + sol, hi = this.cabX + this.cabW - (this.cfg.mirror ? 15 : 9) - sag; return lo > hi ? x : clamp(clamp(x, lo, hi), x - 24, x + 24);
   }
   size(k) { return k === 'piyano' ? 300 : k === 'hilmi' ? 128 : k === 'bahtiyar' ? 92 : 80; }
   arrange() {
@@ -57,6 +60,7 @@ export class Play {
       case 'full': audio.fx('nope'); haptics.play('nope'); A.shake = .15; break;
       case 'overweight': audio.fx('over'); haptics.play('nope'); this.jolt = 2; this.wob = 1; break;
       case 'press': audio.fx('press'); haptics.play('press'); A.bump['f' + e.floor] = 1; break;
+      case 'reopen': audio.fx('dooropen'); haptics.play('press'); A.bump['f' + this.sim.floor] = 1; break;
       case 'same': audio.fx('ding'); break;
       case 'doorclose': audio.fx('doorclose'); break;
       case 'go': haptics.play('tick'); this.jolt = -.8; break;
@@ -97,7 +101,7 @@ export class Play {
     this.swayV += (-this.sway * 60 - this.swayV * 5 + (this.lastVel - s.vel || 0) * 1.1 / max(dt, .001) * .02) * dt; this.sway += this.swayV * dt; this.lastVel = s.vel;
     if (this.phase === 'play' && !s.over) { audio.speed(abs(s.vel)); audio.heat = clamp(s.combo / 9 + (s.time < 15 ? .35 : 0)); audio.rush = s.time < 12 && !s.cfg.tut ? 1.16 : 1; const sec = Math.ceil(s.time); if (sec !== this.lastSec) { this.lastSec = sec; if (sec <= 10 && sec > 0) { audio.fx('clock', sec % 2); haptics.play('tick', .7); } } }
     const cur = s.over || this.chaosT > 0 ? (.45 + random() * .5) : s.time < 10 ? .72 + sin(A.t * 17) * .12 : 1; this.light = lerp(this.light, s.over ? .25 : cur, min(1, dt * 14));
-    if (this.phase === 'play' && !this.endless) while (this.goalsHit < 3 && s.tips >= s.cfg.goals[this.goalsHit]) { this.goalsHit++; A.bump.goal = 1; audio.fx('star', this.goalsHit); haptics.play('star'); A.puff(30 + this.goalsHit * 24, A.st + 58, 10, { v: 90, r: 3 }); }
+    if (this.phase === 'play' && !this.endless) while (this.goalsHit < 3 && s.tips >= s.cfg.goals[this.goalsHit]) { this.goalsHit++; A.bump.goal = 1; audio.fx('star', this.goalsHit); haptics.play('star'); A.puff(this.goalsHit * 30 - 6, A.st + 58, 10, { v: 90, r: 3 }); }
     this.relate(); for (const a of this.actors.values()) this.tick(a, dt); for (const f of this.fishes) f.t += dt; this.fishes = this.fishes.filter(f => f.t < 1.5);
     this.arrange();
   }
@@ -125,7 +129,7 @@ export class Play {
       else if (a.gl === 'fall') { a.vy = (a.vy || -120) + 900 * dt; a.oy += a.vy * dt; if (a.oy > 0) { a.oy = 0; a.vy *= -.35; if (abs(a.vy) < 40) { a.vy = 0; if (abs(a.ox) < 2) a.gl = 'snap'; } } a.ox = lerp(a.ox, 0, min(1, dt * 5)); a.rot += a.vr * dt; a.vr *= .97; if (this.chaosT < .7) a.rot = lerp(a.rot, 0, min(1, dt * 10)); }
       else { const q = min(1, dt * 17); a.ox = lerp(a.ox, 0, q); a.oy = lerp(a.oy, 0, q); a.rot = lerp(a.rot, 0, q); if (abs(a.ox) + abs(a.oy) < .5) { a.ox = a.oy = 0; if (a.mode === 'hall') a.gl = 'walk'; } }
       a.x = bx + a.ox; a.y = by + a.oy; a.sc = lerp(a.sc, sc, min(1, dt * 14));
-      if (!walking && !(this.chaosT > 0)) { const m = a.mate && this.actor(a.mate); a.face = m ? (m.x > a.x ? 1 : -1) : a.mode === 'cabin' ? (a.k === 'nizam' ? 1 : p.id % 3 ? 1 : -1) : p.id % 2 ? 1 : -1; if (a.k === 'piyano') a.face = 1; }
+      if (!walking && !(this.chaosT > 0)) { const m = a.mate && this.actor(a.mate); a.face = m ? (m.x > a.x ? 1 : -1) : a.mode === 'cabin' ? (a.k === 'nizam' || p.slot === 0 ? 1 : p.slot + s.w(p) === s.slots ? -1 : p.id % 3 ? 1 : -1) : p.id % 2 ? 1 : -1; if (a.k === 'piyano') a.face = 1; }
     }
     a.walk = walking ? (a.walk || .01) + dt * (a.k === 'cino' ? 19 : a.k === 'rifat' ? 8 : 12) : 0; a.flip += clamp(a.face - a.flip, -dt * 11, dt * 11);
   }
@@ -150,16 +154,16 @@ export class Play {
     // kabin
     const d = A.save.decor; A.stage.cabinBack(c, cabX, cabY, cabW, cabH, d, this.light); c.save(); c.beginPath(); c.rect(cabX, cabY, cabW, cabH); c.clip();
     if (this.glow > 0) { c.fillStyle = `rgba(255,250,200,${this.glow * .5})`; c.fillRect(cabX, cabY, cabW, cabH); }
-    A.stage.lamp(c, d.lamba, 195, cabY, t, this.sway * 1.3, this.light); A.stage.charm(c, d.biblo, cabX + 34, cabY, t, this.sway);
+    A.stage.lamp(c, d.lamba, 195, cabY + 12, t, this.sway * 1.3, this.light); A.stage.charm(c, d.biblo, cabX + 34, cabY + 10, t, this.sway); A.stage.sacak(c, cabX, cabY, cabW, cabH);
     const h = this.held, cab = [...this.actors.values()].filter(a => a.mode === 'cabin' && a !== h?.a);
     // hedef yer isareti
-    if (h && h.drop != null) { const ok = !!this.preview, w = s.w(h.p) * this.slotW, sl = this.preview ? this.preview.get(h.p) : clamp(h.drop, 0, s.slots - s.w(h.p)); c.fillStyle = ok ? 'rgba(255,255,235,.55)' : 'rgba(210,40,40,.4)'; rr(c, cabX + sl * this.slotW + 3, cabY + 16, w - 6, cabH - 24, 12); c.fill(); c.setLineDash([6, 6]); c.lineDashOffset = -t * 24; c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
-    if (h && h.drop == null && h.p.where === 'hall' && s.state === 'open') for (let i = 0; i < s.slots; i++) { if (cab.some(a => i >= a.p.slot && i < a.p.slot + s.w(a.p))) continue; rr(c, cabX + i * this.slotW + 5, cabY + 20, this.slotW - 10, cabH - 30, 12); c.strokeStyle = `rgba(80,20,40,${.35 + sin(t * 5) * .15})`; c.setLineDash([6, 7]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+    if (h && h.drop != null) { const ok = !!this.preview, w = s.w(h.p) * this.slotW, sl = this.preview ? this.preview.get(h.p) : clamp(h.drop, 0, s.slots - s.w(h.p)); c.fillStyle = ok ? 'rgba(255,255,235,.55)' : 'rgba(210,40,40,.4)'; rr(c, cabX + sl * this.slotW + 3, cabY + 28, w - 6, cabH - 36, 12); c.fill(); c.setLineDash([6, 6]); c.lineDashOffset = -t * 24; c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+    if (h && h.drop == null && h.p.where === 'hall' && s.state === 'open') for (let i = 0; i < s.slots; i++) { if (cab.some(a => i >= a.p.slot && i < a.p.slot + s.w(a.p))) continue; rr(c, cabX + i * this.slotW + 5, cabY + 30, this.slotW - 10, cabH - 40, 12); c.strokeStyle = `rgba(80,20,40,${.35 + sin(t * 5) * .15})`; c.setLineDash([6, 7]); c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
     const hot = this.rel.bad.find(b => b.why === 'ayna'); if (this.cfg.mirror) { A.stage.mirror(c, cabX + cabW, cabY, cabH, !!hot, t); if (hot) { const a = this.actor(hot.a); if (a) { c.strokeStyle = 'rgba(226,50,47,.8)'; c.setLineDash([6, 7]); c.lineDashOffset = -t * 40; c.lineWidth = 3; c.beginPath(); c.moveTo(cabX + cabW - 16, cabY + cabH * .46); c.lineTo(a.x + 14, a.y - 130 * a.sc); c.stroke(); c.setLineDash([]); } } }
-    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 26, cabH, .8 * this.light, t); c.restore();
-    const golgeli = cab.filter(a => !KINDS[a.k].ghost); if (golgeli.length) golge.cast(c, cabX, cabY, cabW, cabH, 195, cabY + 20, 1.05, '#4a0f30', .42 * this.light, l => { for (const a of golgeli) this.drawActor(l, a, true); });
+    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 42, cabH - 16, .8 * this.light, t); c.restore();
+    const golgeli = cab.filter(a => !KINDS[a.k].ghost); if (golgeli.length) golgeK.cast(c, cabX, cabY, cabW, cabH, 195, cabY + 20, 1.05, '#4a0f30', .42 * this.light, l => { for (const a of golgeli) this.drawActor(l, a, true); });
     c.save(); c.translate(0, cabY - this.cabY); for (const a of cab.sort((x, y) => (KINDS[x.k].ghost ? 1 : 0) - (KINDS[y.k].ghost ? 1 : 0))) this.drawActor(c, a); c.restore();
-    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 26, cabH, .2 * this.light, t); c.restore(); motes(c, cabX, cabY + 20, cabW, cabH - 50, t, .8 * this.light);
+    c.save(); c.translate(195, cabY); c.rotate(this.sway * .5); beam(c, 0, 42, cabH - 16, .2 * this.light, t); c.restore(); motes(c, cabX, cabY + 20, cabW, cabH - 50, t, .8 * this.light);
     c.save(); c.translate(0, cabY - this.cabY); for (const a of cab) this.drawPlate(c, a); c.restore();
     for (const f of this.fishes) if (f.t > 0) { c.save(); const q = f.t / 1.5; c.translate(195 + f.d * sin(q * 7 + f.ph) * 130, f.y + cos(q * 13 + f.ph) * 34); c.rotate(sin(f.t * 16) * .8 + 1.3); c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; if (f.bat) { c.rotate(-1.3); const w = 10 + abs(sin(f.t * 26)) * 12; c.beginPath(); c.moveTo(0, 5); c.quadraticCurveTo(-w * .6, -3, -w, -8); c.quadraticCurveTo(-w * .7, 3, -w * .3, 3); c.lineTo(0, -4); c.lineTo(w * .3, 3); c.quadraticCurveTo(w * .7, 3, w, -8); c.quadraticCurveTo(w * .6, -3, 0, 5); c.fillStyle = f.pale ? '#eefaf0' : '#2b2350'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); } else { A.rig.use(c, 'muzeyyen'); A.rig.p('fish', 0, 16); } c.restore(); }
     c.restore();
@@ -167,7 +171,7 @@ export class Play {
     A.stage.cabinFrame(c, cabX, cabY, cabW, cabH, z); this.relMarks(c, cabY - this.cabY);
     // koridorlar
     c.save(); c.beginPath(); c.rect(0, hallY, W, hallH); c.clip(); const lo = Math.floor(s.pos), fr = [lo, lo + 1]; for (const i of fr) { const y = hallY + (s.pos - i) * hallH; if (y >= hallY + hallH || y <= hallY - hallH) continue; if (i >= 0 && i < s.floors.length) c.drawImage(A.stage.hall(z, s.floors[i], i, W, hallH), 0, y, W, hallH); else { c.fillStyle = '#1b0f22'; c.fillRect(0, y, W, hallH); } }
-    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); const hg = hall.filter(a => !KINDS[a.k].ghost); if (hg.length) golge.cast(c, 0, hallY, W, hallH, 195, hallY + hallH * .2, 1.045, '#1e0630', .4, l => { for (const a of hg) this.drawActor(l, a, true); }); for (const a of hall) this.drawActor(c, a); for (const a of hall) this.drawPlate(c, a); c.restore();
+    const hall = [...this.actors.values()].filter(a => a.mode === 'hall' && a !== h?.a && abs(a.p.floor - s.pos) < 1.2); const hg = hall.filter(a => !KINDS[a.k].ghost); if (hg.length) golgeS.cast(c, 0, hallY, W, hallH, 195, hallY + hallH * .2, 1.045, '#1e0630', .4, l => { for (const a of hg) this.drawActor(l, a, true); }); for (const a of hall) this.drawActor(c, a); for (const a of hall) this.drawPlate(c, a); c.restore();
     const dim = c.createLinearGradient(0, hallY, 0, hallY + 22); dim.addColorStop(0, 'rgba(20,5,25,.6)'); dim.addColorStop(1, 'rgba(20,5,25,0)'); c.fillStyle = dim; c.fillRect(0, hallY, W, 22);
     vignette(c, W, this.panY, .62);
     // yanlar
@@ -190,13 +194,13 @@ export class Play {
         if (lit) glow(c, cx, cy, r * 2.1, '255,190,70', .8 + sin(t * 6) * .2);
         A.stage.button(c, cx, cy, r, s.target === f ? 'hedef' : lit ? 'yanik' : here ? 'burada' : 'bos'); c.strokeStyle = INK; c.lineWidth = 2; const L = floorLabel(s.floors[f]); text(c, L, cx, cy + 2, L.length > 1 ? r * .95 : r * 1.2, INK);
         if (here) { c.fillStyle = GOLD; c.beginPath(); c.moveTo(cx - 6, cy + r + 2); c.lineTo(cx + 6, cy + r + 2); c.lineTo(cx, cy + r - 5); c.fill(); c.stroke(); }
-        if (!here) wait.slice(0, 3).forEach((a, j, l) => { const hx = cx + (j - (l.length - 1) / 2) * min(19, w / l.length * .9), hy = 17, pt = a.p.patience, k = pt < .3 ? sin(t * 40) * 1.4 : 0; circle(c, hx + k, hy, 13); c.fillStyle = '#ffe0a0'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); c.save(); circle(c, hx + k, hy, 12); c.clip(); A.head(c, a.k, hx + k - 1.5, hy + 5, a.k === 'piyano' ? .34 : .43, { mood: a.mood }); c.restore(); c.beginPath(); c.arc(hx + k, hy, 13, -PI / 2, -PI / 2 + TAU * max(.01, pt)); c.strokeStyle = pt > .6 ? '#6fc05a' : pt > .3 ? '#f2b632' : '#ff4a34'; c.lineWidth = 3.4; c.stroke(); });
+        if (!here) wait.slice(0, 3).forEach((a, j, l) => { const hx = cx + (j - (l.length - 1) / 2) * min(19, (w - 28) / max(1, l.length - 1)), hy = 17, pt = a.p.patience, k = pt < .3 ? sin(t * 40) * 1.4 : 0; circle(c, hx + k, hy, 13); c.fillStyle = '#ffe0a0'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); c.save(); circle(c, hx + k, hy, 12); c.clip(); A.head(c, a.k, hx + k - 1.5, hy + 5, a.k === 'piyano' ? .34 : .43, { mood: a.mood }); c.restore(); c.beginPath(); c.arc(hx + k, hy, 13, -PI / 2, -PI / 2 + TAU * max(.01, pt)); c.strokeStyle = pt > .6 ? '#6fc05a' : pt > .3 ? '#f2b632' : '#ff4a34'; c.lineWidth = 3.4; c.stroke(); });
       }, { now: true }); });
   }
   hud(c) {
     const A = this.app, s = this.sim, t = A.t, y = A.st, W = A.W; this.shownTips += (s.tips - this.shownTips) * .16; if (abs(s.tips - this.shownTips) < .6) this.shownTips = s.tips;
     const b = 1 + (A.bump.tips || 0) * .18; c.save(); c.translate(24, y + 20); c.scale(b, b); icon.coin(c, 0, 0, 13); c.restore(); text(c, String(round(this.shownTips)), 44, y + 22, 30, KREM, { a: 'left', st: INK, lw: 5 });
-    if (!this.endless) s.cfg.goals.forEach((g, i) => { const x = 24 + i * 27, on = s.tips >= g, prev = i ? s.cfg.goals[i - 1] : 0, q = clamp((s.tips - prev) / (g - prev)); icon.lamp(c, x, y + 55, 17, on, t + i); if (!on && q > 0) { c.beginPath(); c.arc(x, y + 55, 14, PI / 2 - PI * q, PI / 2 + PI * q); c.strokeStyle = GOLD; c.lineWidth = 2.4; c.stroke(); } }); else text(c, T('rekor') + ' ' + (A.save.best || 0), 14, y + 52, 15, GOLD, { a: 'left' });
+    if (!this.endless) s.cfg.goals.forEach((g, i) => { const x = 24 + i * 30, on = s.tips >= g, prev = i ? s.cfg.goals[i - 1] : 0, q = clamp((s.tips - prev) / (g - prev)); icon.lamp(c, x, y + 55, 17, on, t + i, q); }); else text(c, T('rekor') + ' ' + (A.save.best || 0), 14, y + 52, 15, GOLD, { a: 'left' });
     A.btn('pause', W - 48, y + 2, 42, 40, () => { if (this.phase === 'play' && !s.over) { A.click(); this.paused = true; audio.speed(0); audio.muffle(1); } }, (c, w, h) => { A.tag(c, w - 4, h - 4, '#5b2338', { dots: false, r: 12 }); icon.pause(c, (w - 4) / 2, (h - 4) / 2, 15); });
     if (s.combo > 0) { const q = 1 + (A.bump.combo || 0) * .3, hot = clamp(s.combo / 12); c.save(); c.translate(W - 82, y + 24); c.scale(q, q); c.rotate(-.07); for (let i = 0; i < 3 + hot * 5; i++) { const f = (t * 1.5 + i * .23) % 1; c.globalAlpha = (1 - f) * hot; circle(c, -20 + i * 6, 6 - f * 30, 5 * (1 - f)); c.fillStyle = '#ff8a2c'; c.fill(); } c.globalAlpha = 1; text(c, 'x' + ondalik(s.mult()), 0, 0, 27 + hot * 5, hot > .6 ? '#ffe27a' : '#ffb84d', { st: INK, lw: 6 }); c.restore(); const n = min(15, s.combo); for (let i = 0; i < 5; i++) { circle(c, W - 104 + i * 11, y + 48, 3.4); c.fillStyle = n >= 15 || i < n % 5 ? '#ffcf4d' : 'rgba(255,220,150,.22)'; c.fill(); } }
     // yarim ay kat gostergesi
@@ -231,7 +235,7 @@ export class Play {
   result(c) {
     const A = this.app, { W, H } = A, r = this.res, s = this.sim, q = clamp(r.t / .4); A.hits = []; c.fillStyle = `rgba(20,6,26,${.82 * q})`; c.fillRect(0, 0, W, H); const hs = min(2, r.stories.length) * 56, ph = 356 + hs, y = max(A.st + 4, (H - ph) / 2), e = outBack(q); c.save(); c.translate(0, (1 - e) * H * .5); A.plank(c, 24, y, 342, ph);
     if (this.endless) { text(c, r.record ? 'Yeni rekor!' : 'Vardiya bitti', 195, y + 52, 38, r.record ? '#ffe27a' : KREM); icon.lamp(c, 195, y + 110, 52, r.record, A.t); }
-    else for (let i = 0; i < 3; i++) { const at = .55 + i * .38, on = r.stars > i && r.t > at, k = on ? outBack(clamp((r.t - at) / .3)) : 1, X = 105 + i * 90, Y = y + 84 - (i === 1 ? 18 : 0); if (on && r.snd <= i) { r.snd = i + 1; audio.fx('star', i); haptics.play('star'); A.puff(X, Y, 16, { v: 170, r: 4, col: ['#ffe27a', '#ff8a5c'] }); } icon.lamp(c, X, Y, 46 * (on ? .6 + k * .4 : 1), on, A.t + i); text(c, String(s.cfg.goals[i]), X, Y + 58, 18, on ? '#ffe27a' : '#a98fa8'); }
+    else for (let i = 0; i < 3; i++) { const at = .55 + i * .38, on = r.stars > i && r.t > at, k = on ? outBack(clamp((r.t - at) / .3)) : 1, X = 105 + i * 90, Y = y + 84 - (i === 1 ? 18 : 0); if (on && r.snd <= i) { r.snd = i + 1; audio.fx('star', i); haptics.play('star'); A.puff(X, Y, 16, { v: 170, r: 4, col: ['#ffe27a', '#ff8a5c'] }); } icon.lamp(c, X, Y, 46 * (on ? .6 + k * .4 : 1), on, A.t + i); text(c, String(s.cfg.goals[i]), X, Y + 62, 18, on ? '#ffe27a' : '#a98fa8'); }
     const n = round(s.tips * clamp((r.t - .3) / 1)); icon.coin(c, 195 - String(s.tips).length * 11 - 20, y + 176, 16); text(c, '+' + n, 195 + 12, y + 178, 46, KREM);
     const stat = [[s.delivered, 'taşınan'], ['x' + ondalik(1 + min(s.bestCombo, 15) * .1), 'en iyi kombo'], [s.chaosCount, 'kaos']]; stat.forEach(([a, b], i) => { text(c, String(a), 90 + i * 105, y + 222, 25, GOLD); text(c, b, 90 + i * 105, y + 245, 15, '#d9bfd0', { font: 'Alegreya', w: 500 }); });
     r.stories.slice(0, 2).forEach(([k], i) => { const Y = y + 264 + i * 56; rr(c, 44, Y, 302, 48, 12); c.fillStyle = 'rgba(255,214,120,.16)'; c.fill(); circle(c, 72, Y + 24, 19); c.fillStyle = '#ffe0a0'; c.fill(); c.save(); c.clip(); A.head(c, k, 70, Y + 33, .62); c.restore(); text(c, KINDS[k].name, 100, Y + 17, 18, KREM, { a: 'left' }); text(c, 'Yeni hikâye', 100, Y + 36, 15, GOLD, { a: 'left', font: 'Alegreya', w: 500 }); });
@@ -249,7 +253,7 @@ export class Play {
   up(x, y) { const h = this.held; if (!h) return; this.move(x, y); const s = this.sim, tap = this.app.t - h.t0 < .28 && hypot(x - h.x0, y - h.y0) < 12; if (tap && h.p.where === 'hall') { let sl = 0; for (let i = 0; i < s.slots; i++) if (!s.inCabin().some(o => i >= o.slot && i < o.slot + s.w(o))) { sl = i; break; } h.drop = sl; } this.drop(false, tap); }
   drop(cancel, tap) {
     const h = this.held; if (!h) return; const s = this.sim, a = h.a, dropAt = h.drop; this.held = null; s.dragging = null; this.idle = 0; let ok = false;
-    if (!cancel && dropAt != null) ok = s.place(h.p, dropAt); else if (!cancel && !tap && h.p.where === 'cabin' && h.fy > this.hallY + 34) ok = s.unboard(h.p);
+    if (!cancel && dropAt != null) ok = s.place(h.p, dropAt); else if (!cancel && !tap && h.p.where === 'cabin' && h.fy > this.hallY + 34) { ok = s.unboard(h.p); if (!ok) { audio.fx('nope'); haptics.play('nope'); } } // yolda inilmez
     for (const e of s.drain()) this.on(e); if (!ok) this.relocate(a, h.p.where === 'cabin' ? 'cabin' : 'hall');
   }
 }

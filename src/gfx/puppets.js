@@ -12,6 +12,8 @@ const legs = (r, s, x, y, spread = 9, amp = .55, back = 'leg', front = 'leg') =>
 };
 const bob = s => s.walk ? -abs(sin(s.walk)) * 3 : 0;
 
+// govdenin sirta ve one tasmasi (olculdu): kabin kenarinda kimse kesilmesin
+export const EN = { muzeyyen: [41, 54], sabri: [37, 53], cino: [46, 48], nizam: [39, 54], piyano: [145, 148], rifat: [29, 52], saziment: [35, 41], hilmi: [53, 75], pakize: [43, 50], bahtiyar: [70, 70], nermin: [50, 35], burhan: [32, 45], kelle: [21, 35], ozan: [43, 39], defne: [38, 48], yagmur: [40, 43] };
 export const PUPPETS = {
   // ---------------------------------------------------------------- Balikli teyze
   muzeyyen: { h: 140, parts: {
