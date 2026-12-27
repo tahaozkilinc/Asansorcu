@@ -1,31 +1,65 @@
 name: TestFlight
-# Mac'siz yayin: imzalar ve App Store Connect'e yukler. Yalniz elle calisir.
-# Gereken depo sirlari: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (.p8 dosyasinin icerigi), APPLE_TEAM_ID
+# Mac'siz yayin: imzalar ve App Store Connect'e yukler. Yukleme yalniz elle baslatilir.
+# Depo sirlari: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (.p8 dosyasinin icerigi).
+# Takim kimligi anahtardan bulunur; bulunamazsa APPLE_TEAM_ID sirri eklenir.
 on:
+  push: # bu dosyalar degisince yalniz arsiv denenir, hicbir sey yuklenmez
+    paths: ['.github/workflows/testflight.yml', 'tools/asc.mjs']
   workflow_dispatch:
     inputs:
       surum: { description: 'Surum numarasi', default: '1.0.0', required: true }
+concurrency: { group: testflight }
 permissions: { contents: read }
+defaults: { run: { shell: bash } } # pipefail: borudaki hata yutulmasin
+env:
+  SURUM: ${{ inputs.surum || '1.0.0' }}
+  DERLEME: ${{ github.run_number }}.${{ github.run_attempt }}
 jobs:
   yukle:
     runs-on: xcode-27
     timeout-minutes: 30
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      TEAM: ${{ secrets.APPLE_TEAM_ID }}
-      SURUM: ${{ inputs.surum }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci && npm test && npm run build
-      - name: Arsivle ve yukle
+      - name: Anahtari dene, kimligi hazirla
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node tools/asc.mjs hazirla "$RUNNER_TEMP/anahtar.p8"
+      - name: Arsivle # imzasiz; dagitim imzasi disa aktarirken bulutta atilir, gelistirme sertifikasi harcanmaz
         run: |
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM; do [ -n "${!v}" ] || { echo "::error::$v sirri eksik"; exit 1; }; done
-          KEY="$RUNNER_TEMP/anahtar.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"; trap 'rm -f "$KEY"' EXIT
-          YETKI=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-          xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -destination 'generic/platform=iOS' -archivePath build/A.xcarchive DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION="$SURUM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${YETKI[@]}" -quiet archive
-          plutil -create xml1 e.plist; plutil -insert method -string app-store-connect e.plist; plutil -insert destination -string upload e.plist; plutil -insert teamID -string "$TEAM" e.plist
-          xcodebuild -exportArchive -archivePath build/A.xcarchive -exportOptionsPlist e.plist -exportPath build/cikti "${YETKI[@]}"
+          xcodebuild -project ios/Asansorcu.xcodeproj -scheme Asansorcu -configuration Release -destination 'generic/platform=iOS' -archivePath build/A.xcarchive CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$SURUM" CURRENT_PROJECT_VERSION="$DERLEME" -quiet archive
+          P=build/A.xcarchive/Products/Applications/Asansorcu.app/Info.plist
+          echo "::notice::arsiv $(plutil -extract CFBundleIdentifier raw $P) $(plutil -extract CFBundleShortVersionString raw $P) ($(plutil -extract CFBundleVersion raw $P))"
+      - name: Imzala ve yukle
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          plutil -create xml1 e.plist; plutil -insert method -string app-store-connect e.plist; plutil -insert destination -string upload e.plist
+          plutil -insert signingStyle -string automatic e.plist; plutil -insert teamID -string "$TEAM" e.plist; plutil -insert manageAppVersionAndBuildNumber -bool false e.plist
+          xcodebuild -exportArchive -archivePath build/A.xcarchive -exportOptionsPlist e.plist -exportPath build/cikti -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/anahtar.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee cikti.log || { grep -i 'error' cikti.log | sort -u | head -8 | sed 's/^/::error::/'; exit 1; }
+      - name: Anahtari sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/anahtar.p8"
+  bekle:
+    needs: yukle
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Apple islesin
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node tools/asc.mjs bekle "$SURUM" "$DERLEME"
