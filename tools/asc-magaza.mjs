@@ -3,15 +3,16 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 const DEPO = 'https://github.com/tahaozkilinc/Asansorcu', DESTEK = DEPO + '/issues', GIZLILIK = process.env.GIZLILIK_URL || DEPO + '/blob/claude/awesome-babbage-9t8vqh/magaza/gizlilik.md';
-const DILLER = { tr: 'tr', 'en-US': 'en' }, EKRAN = 'APP_IPHONE_67';
+const DILLER = { tr: 'tr', 'en-GB': 'en' }, EKRAN = 'APP_IPHONE_67';
 const ACIK = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'];
 const NOT = 'The game is fully offline; no account is needed. Tap Play to start. Language follows the device and can be changed in Settings inside the game.';
 const SORUMLU = ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail'];
 export const metin = d => Object.fromEntries([...fs.readFileSync(`magaza/${d}/metin.txt`, 'utf8').matchAll(/== (.+?) ==\n([\s\S]*?)(?=\n== |$(?![\s\S]))/g)].map(m => [m[1], m[2].trim()]));
 // Yas siniri: cizgi film kaosu ve sevimli hayaletler hafif; gerisi yok. Apple yeni soru eklerse turune gore "yok" denir
-export const yas = a => Object.fromEntries(Object.entries(a).filter(([k, v]) => v === null && !/override|url|kidsAgeBand/i.test(k)).map(([k]) => [k, /horrorOrFear|violenceCartoon/.test(k) ? 'INFREQUENT_OR_MILD' : YOK.test(k) ? false : 'NONE']));
-const YOK = /^(advertising|gambling|healthOrWellnessTopics|lootBox|messagingAndChat|parentalControls|ageAssurance|unrestrictedWebAccess|userGeneratedContent|seventeenPlus)$/;
-const yaz = (ad, v) => console.log(`::notice::${ad}: ${v}`), bekle = ms => new Promise(r => setTimeout(r, ms));
+export const yas = a => Object.fromEntries(Object.entries(a).filter(([k, v]) => v === null && !/override|url|kidsAgeBand|classificationNumber/i.test(k)).map(([k]) => [k, /horrorOrFear|violenceCartoon/.test(k) ? 'INFREQUENT_OR_MILD' : YOK.test(k) ? false : 'NONE']));
+const YOK = /^(advertising|gambling|healthOrWellnessTopics|lootBox|messagingAndChat|parentalControls|ageAssurance|unrestrictedWebAccess|userGeneratedContent|seventeenPlus|datingAndRelationships|sharedLocation|socialMedia|socialMediaAgeRestricted)$/;
+const kutuk = []; process.on('exit', () => console.log('::notice::' + kutuk.join('%0A'))); // GitHub adim basina on iletiyle sinirli: tek iletide topla
+const yaz = (ad, v) => { kutuk.push(`${ad}: ${v}`); console.log(ad, v); }, bekle = ms => new Promise(r => setTimeout(r, ms));
 
 export default async function ({ api, bitir, uygulama, is, surum }) {
   const iste = (yol, type, id, attributes, relationships) => api(yol + '/' + id, { data: { type, id, attributes, relationships } }, 'PATCH');
@@ -41,7 +42,8 @@ export default async function ({ api, bitir, uygulama, is, surum }) {
     if (e) await iste('/v1/appInfoLocalizations', 'appInfoLocalizations', e.id, a); else await yap('appInfoLocalizations', { locale: l, name: bd.find(x => x.attributes.name)?.attributes.name || m.Ad, ...a }, { appInfo: ['appInfos', B.id] });
   }
   const kt = id => ({ data: { type: 'appCategories', id } }); if (!kategori) await iste('/v1/appInfos', 'appInfos', B.id, undefined, { primaryCategory: kt('GAMES'), primarySubcategoryOne: kt('GAMES_PUZZLE'), primarySubcategoryTwo: kt('GAMES_CASUAL') });
-  const bos = yas(yd.attributes); if (Object.keys(bos).length) await iste('/v1/ageRatingDeclarations', 'ageRatingDeclarations', yd.id, bos);
+  const bos = yas(yd.attributes); const yp = a => api('/v1/ageRatingDeclarations/' + yd.id, { data: { type: 'ageRatingDeclarations', id: yd.id, attributes: a } }, 'PATCH', true);
+  if (Object.keys(bos).length && (await yp(bos))?.hata) for (const [k, v] of Object.entries(bos)) { let h = (await yp({ [k]: v }))?.hata; if (h && (v === false || v === 'NONE')) h = (await yp({ [k]: v === false ? 'NONE' : false }))?.hata; if (h) yaz('yas sorusu ' + k, h); } // turu degisen soru: iki bicimde de cevap "yok"
   yaz('uygulama bilgisi', 'tamam');
   // ---- fiyat (ucretsiz) ve ulkeler: yalniz bos ise ----
   if (!fiyat || !(await oku(`/v1/appPriceSchedules/${u.id}/manualPrices?limit=1`))?.length) {
