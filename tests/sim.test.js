@@ -94,6 +94,10 @@ test('gunun vardiyasi: her gun oynanabilir, seri gun atlayinca sifirlanir', () =
   for (const next of [3, 9, 17, 28]) for (let g = 20800; g < 20815; g++) { const S = { next }, c = gunluk(S, g); assert.deepEqual(c, gunluk(S, g)); assert.ok(!c.finale && !c.tut && c.goals[0] < c.goals[1] && c.goals[1] < c.goals[2]); const t = [1, 2, 3].reduce((a, i) => a + play(c, lv, i * 17, .3).tips, 0) / 3; assert.ok(t >= c.goals[0], `${next}/${g} ${c.kural.id}: ${t} < ${c.goals[0]}`); }
   const S = fresh(); assert.equal(gunBitti(S, 100), gunOdulu(1)); assert.equal(gunBitti(S, 100), 0); assert.equal(gunBitti(S, 101), gunOdulu(2)); assert.equal(S.gun.seri, 2); gunBitti(S, 105); assert.equal(S.gun.seri, 1); assert.equal(gunBitti(S, 90), 0, 'saati geri almak odul vermez');
 });
+test('Kont binada yalniz kalmaz: kisa surede yol arkadasi gelir, finalde ayna affeder', () => {
+  for (const i of [3, 4, 5, 9, 14, 20]) for (let sd = 1; sd < 12; sd++) { const s = new Shift({ ...SHIFTS[i], script: [] }, {}, sd); s.spawn('nizam', 0, 2); s.spawnT = 99; for (let t = 0; t < 2; t += .05) s.step(.05); assert.equal(s.yalnizKont(), null, i + '/' + sd); const d = s.ps.find(p => p.k !== 'nizam'); assert.equal(d.floor, 0); assert.notEqual(d.to, 0); }
+  const f = new Shift({ ...SHIFTS[27], script: [{ t: 0, k: 'nizam', from: 0, to: 5 }] }, {}, 1); f.place(f.ps[0], 0); assert.equal(f.relations().bad.length, 0); f.spawn('sabri', 2, 5); assert.equal(f.relations().bad.length, 1);
+});
 test('her vardiya acemi botla bile bir fener verir, usta ustun gelir', () => {
   const lv = { motor: 1, halat: 1, kapi: 1, kabin: 0, radyo: 1 }; const avg = (c, sk) => [1, 2, 3, 4, 5].reduce((a, i) => a + play(c, lv, i * 31, sk).tips, 0) / 5; let up = 0;
   SHIFTS.forEach((c, i) => { const lo = avg(c, .2), hi = avg(c, .95); assert.ok(lo >= c.goals[0], `${i}: ${lo} < ${c.goals[0]}`); if (hi > lo) up++; }); assert.ok(up > SHIFTS.length * .7);

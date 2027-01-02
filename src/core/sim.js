@@ -58,8 +58,14 @@ export class Shift {
     return p;
   }
   hallUse(f) { return this.inHall(f).reduce((s, p) => s + (KINDS[p.k].w === 'all' ? HALL_CAP : KINDS[p.k].w), 0); }
+  // Kont aynadan ancak yaninda etten kemikten biri varsa saklanir; binada kimse kalmadiysa cozum yoktur
+  yalnizKont() { const c = this.cfg.mirror && this.ps.filter(p => p.where === 'hall' || p.where === 'cabin'); return c && c.some(p => p.k === 'nizam') && !c.some(p => p.k !== 'nizam' && !KINDS[p.k].ghost) ? c.find(p => p.k === 'nizam') : null; }
   randomSpawn() {
-    const mix = this.cfg.mix;
+    const mix = this.cfg.mix, kont = this.yalnizKont();
+    if (kont) { // yol arkadasi gonder, mumkunse Kont'un katina
+      const a = mix.filter(([k]) => k !== 'nizam' && !KINDS[k].ghost && KINDS[k].w === 1), f = kont.where === 'hall' ? kont.floor : this.floor;
+      if (a.length && this.hallUse(f) < HALL_CAP) { const k = this.pick(a)[0], ev = HOMES[k] ?? 1; this.spawn(k, f, this.open.includes(ev) && ev !== f ? ev : this.pick(this.open.filter(x => x !== f))); return; }
+    }
     if (!mix.length) return;
     const waiting = this.ps.filter(p => p.where === 'hall').length;
     if (waiting >= this.cfg.max) return;
@@ -160,7 +166,7 @@ export class Shift {
         if (x.k === 'hilmi' && y.k !== 'muzeyyen' && y.k !== 'pakize' && !KINDS[y.k].ghost) wet.push({ src: x, p: y });
       }
     }
-    if (this.cfg.mirror) for (const v of arr) {
+    if (this.cfg.mirror && !(this.cfg.finale && this.yalnizKont())) for (const v of arr) { // finalde kimse kalmadiysa ayna affeder
       if (v.p.k !== 'nizam') continue;
       if (!arr.some(o => o.slot > v.slot && !KINDS[o.p.k].ghost)) bad.push({ a: v.p, b: null, why: 'ayna' });
     }
@@ -216,6 +222,7 @@ export class Shift {
     }
     // salonda kimse kalmadiysa bekletme
     if (!this.cfg.tut && this.cfg.mix.length && !this.ps.some(p => p.where === 'hall' || p.where === 'cabin')) this.spawnT = Math.min(this.spawnT, .6);
+    if (!this.cfg.tut && this.cfg.mix.length && this.yalnizKont()) this.spawnT = Math.min(this.spawnT, 1.2);
     if (this.cfg.finale && !this.script.length && !this.ps.some(p => p.where === 'hall' || p.where === 'cabin')) { this.finish(); return; }
 
     this.patience(dt);
