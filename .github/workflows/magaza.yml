@@ -1,0 +1,26 @@
+name: Magaza
+# App Store sayfasini okur, doldurur ya da incelemeye gonderir. Dosya degisince yalniz okur.
+on:
+  push:
+    paths: ['.github/workflows/magaza.yml']
+  workflow_dispatch:
+    inputs:
+      is: { description: 'Ne yapilsin', type: choice, options: [durum, doldur, gonder], default: durum }
+      surum: { description: 'Surum numarasi', default: '1.0.0', required: true }
+concurrency: { group: magaza }
+permissions: { contents: read }
+jobs:
+  magaza:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node tools/asc.mjs "$IS" "$SURUM"
+        env:
+          IS: ${{ inputs.is || 'durum' }}
+          SURUM: ${{ inputs.surum || '1.0.0' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

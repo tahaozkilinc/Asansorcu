@@ -1,6 +1,7 @@
 // App Store Connect on hazirligi. Degerler yalniz ortam degiskenlerinden okunur, hicbiri ekrana yazilmaz.
 // node tools/asc.mjs hazirla <p8 yolu> : anahtari dener, bundle ID yoksa kaydeder, takim kimligini bulur
 // node tools/asc.mjs bekle <surum> <derleme> : yuklenen derlemenin islenmesini bekler
+// node tools/asc.mjs durum|doldur|gonder <surum> : magaza sayfasini okur | doldurur | doldurup incelemeye gonderir (tools/asc-magaza.mjs)
 import { createPrivateKey, sign } from 'node:crypto';
 import fs from 'node:fs';
 const KIMLIK = 'com.asansorcu.oyun', KOK = process.env.ASC_KOK || 'https://api.appstoreconnect.apple.com';
@@ -18,11 +19,12 @@ function jeton() {
   const t = Math.floor(Date.now() / 1000), s = b64({ alg: 'ES256', kid: ASC_KEY_ID.trim(), typ: 'JWT' }) + '.' + b64({ iss: ASC_ISSUER_ID.trim(), iat: t - 30, exp: t + 900, aud: 'appstoreconnect-v1' });
   return s + '.' + sign('sha256', Buffer.from(s), { key: anahtar, dsaEncoding: 'ieee-p1363' }).toString('base64url');
 }
-async function api(yol, govde) {
-  const r = await fetch(KOK + yol, { method: govde ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + jeton(), 'content-type': 'application/json' }, body: govde && JSON.stringify(govde) }), j = await r.json().catch(() => ({}));
+async function api(yol, govde, yontem = govde ? 'POST' : 'GET', yumusak = false) { // yumusak: hata durdurmaz, { hata } doner
+  const r = await fetch(KOK + yol, { method: yontem, headers: { authorization: 'Bearer ' + jeton(), 'content-type': 'application/json' }, body: govde && JSON.stringify(govde) }), j = await r.json().catch(() => ({}));
   if (r.status === 401) bitir('Apple anahtari kabul etmedi: ASC_KEY_ID, ASC_ISSUER_ID ve ASC_KEY_P8 ayni anahtara ait olmali');
-  if (!r.ok) bitir(`Apple ${r.status}: ${(j.errors || []).map(e => e.detail || e.title).join(' | ')}`);
-  return j.data;
+  if (r.ok) return j.data;
+  const hata = (j.errors || []).flatMap(e => [e, ...Object.values(e.meta?.associatedErrors || {}).flat()]).map(e => e.detail || e.title).join(' | ');
+  if (yumusak) return { hata: `${r.status}: ${hata}`, kod: r.status }; bitir(`Apple ${r.status} (${yontem} ${yol.split('?')[0].replace(/[0-9a-f-]{20,}|\d{6,}/g, '*')}): ${hata}`);
 }
 const [, , is, a, b] = process.argv;
 const uygulama = async () => (await api(`/v1/apps?filter[bundleId]=${KIMLIK}`)).find(x => x.attributes.bundleId === KIMLIK);
@@ -41,4 +43,5 @@ if (is === 'hazirla') {
     await new Promise(r => setTimeout(r, +process.env.ASC_ARA || 30000));
   }
   console.log('::warning::Apple derlemeyi hala isliyor, App Store Connect > TestFlight sayfasina bak');
-} else bitir('kullanim: hazirla | bekle');
+} else if (['durum', 'doldur', 'gonder'].includes(is)) await (await import('./asc-magaza.mjs')).default({ api, bitir, uygulama, is, surum: a });
+else bitir('kullanim: hazirla | bekle | durum | doldur | gonder');
