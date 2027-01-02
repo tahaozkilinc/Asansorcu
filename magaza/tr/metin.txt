@@ -1,6 +1,12 @@
 == Ad ==
 Asansörcü
 
+== Yedek ad ==
+Asansörcü: Tuhaf Apartman
+
+== Yedek alt başlık ==
+Gölge kuklalı kabin bulmacası
+
 == Alt başlık ==
 Tuhaf apartmanın bulmacası
 

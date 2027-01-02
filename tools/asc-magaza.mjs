@@ -39,7 +39,11 @@ export default async function ({ api, bitir, uygulama, is, surum }) {
   if (!u.attributes.contentRightsDeclaration) await iste('/v1/apps', 'apps', u.id, { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' });
   for (const [l, d] of Object.entries(DILLER)) {
     const m = metin(d), e = bd.find(x => x.attributes.locale === l), a = { subtitle: m['Alt başlık'], privacyPolicyUrl: GIZLILIK };
-    if (e) await iste('/v1/appInfoLocalizations', 'appInfoLocalizations', e.id, a); else await yap('appInfoLocalizations', { locale: l, name: bd.find(x => x.attributes.name)?.attributes.name || m.Ad, ...a }, { appInfo: ['appInfos', B.id] });
+    if (e) { if (e.attributes.name === m['Yedek ad']) a.subtitle = m['Yedek alt başlık']; await iste('/v1/appInfoLocalizations', 'appInfoLocalizations', e.id, a); yaz('ad ' + l, e.attributes.name); } else { // ad baskasinda olabilir: sirayla dene
+      const adlar = [m.Ad, m['Yedek ad'], bd.find(x => x.attributes.name)?.attributes.name].filter(Boolean); let r;
+      for (const name of adlar) { r = await api('/v1/appInfoLocalizations', { data: { type: 'appInfoLocalizations', attributes: { locale: l, name, ...a, ...(name === m['Yedek ad'] && { subtitle: m['Yedek alt başlık'] }) }, relationships: { appInfo: { data: { type: 'appInfos', id: B.id } } } } }, 'POST', true); if (!r?.hata) { yaz('ad ' + l, name); break; } }
+      if (r?.hata) bitir('ad alinamadi: ' + r.hata);
+    }
   }
   const kt = id => ({ data: { type: 'appCategories', id } }); if (!kategori) await iste('/v1/appInfos', 'appInfos', B.id, undefined, { primaryCategory: kt('GAMES'), primarySubcategoryOne: kt('GAMES_PUZZLE'), primarySubcategoryTwo: kt('GAMES_CASUAL') });
   const bos = yas(yd.attributes); const yp = a => api('/v1/ageRatingDeclarations/' + yd.id, { data: { type: 'ageRatingDeclarations', id: yd.id, attributes: a } }, 'PATCH', true);
